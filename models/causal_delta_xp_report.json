@@ -1,0 +1,262 @@
+{
+  "n_total_shots": 1433,
+  "n_screened_shots": 891,
+  "n_control_shots": 542,
+  "overall_mean_xp_screen": 1.0284,
+  "overall_mean_xp_ctrl": 0.9848,
+  "overall_mean_delta_xp": 0.0436,
+  "overall_delta_xp_ci95": [
+    0.0234,
+    0.0648
+  ],
+  "overall_mean_delta_screen_creation": 0.0664,
+  "overall_mean_delta_offensive_read": -0.0228,
+  "decomp_max_additivity_err": 1.1102230246251565e-16,
+  "smd_before_matching": {
+    "init_dist_hoop_m": 0.0698,
+    "init_angle_abs_deg": 0.1688,
+    "shot_clock_clean": 0.3437,
+    "is_transition": 0.7892,
+    "off_score_diff": 0.0449,
+    "period_num": 0.0781,
+    "three_pa_rate": 0.0829,
+    "avg_attempts_distance_m": 0.1441,
+    "handler_picks_per_game": 0.2494,
+    "screener_picks_per_game": 0.0386
+  },
+  "smd_after_matching": {
+    "init_dist_hoop_m": 0.0673,
+    "init_angle_abs_deg": 0.029,
+    "shot_clock_clean": 0.0259,
+    "is_transition": 0.0034,
+    "off_score_diff": 0.0265,
+    "period_num": 0.0363,
+    "three_pa_rate": 0.0302,
+    "avg_attempts_distance_m": 0.0103,
+    "handler_picks_per_game": 0.0672,
+    "screener_picks_per_game": 0.0462
+  },
+  "by_family": {
+    "off_ball": {
+      "n_shots": 149,
+      "mean_xp": 1.0503,
+      "mean_xp_ctrl": 0.9948,
+      "mean_delta_xp": 0.0556,
+      "mean_delta_screen": 0.0742,
+      "mean_delta_read": -0.0186,
+      "mean_sep_vs_ctrl_m": 0.0246,
+      "actual_pps": 1.0268
+    },
+    "on_ball": {
+      "n_shots": 742,
+      "mean_xp": 1.024,
+      "mean_xp_ctrl": 0.9828,
+      "mean_delta_xp": 0.0412,
+      "mean_delta_screen": 0.0648,
+      "mean_delta_read": -0.0236,
+      "mean_sep_vs_ctrl_m": 0.0443,
+      "actual_pps": 0.9286
+    }
+  },
+  "by_subtype": {
+    "Back-screen": {
+      "n_shots": 56,
+      "mean_xp": 1.057,
+      "mean_delta_xp": 0.0473,
+      "mean_delta_screen": 0.0658,
+      "mean_delta_read": -0.0184,
+      "mean_sep_vs_ctrl_m": 0.1981,
+      "actual_pps": 0.9286
+    },
+    "DHO": {
+      "n_shots": 100,
+      "mean_xp": 1.0533,
+      "mean_delta_xp": 0.0663,
+      "mean_delta_screen": 0.063,
+      "mean_delta_read": 0.0033,
+      "mean_sep_vs_ctrl_m": -0.0008,
+      "actual_pps": 0.98
+    },
+    "Flare": {
+      "n_shots": 40,
+      "mean_xp": 1.0723,
+      "mean_delta_xp": 0.0622,
+      "mean_delta_screen": 0.0637,
+      "mean_delta_read": -0.0015,
+      "mean_sep_vs_ctrl_m": -0.1503,
+      "actual_pps": 0.85
+    },
+    "Off-ball (cross)": {
+      "n_shots": 10,
+      "mean_xp": 1.0255,
+      "mean_delta_xp": 0.0584,
+      "mean_delta_screen": 0.1386,
+      "mean_delta_read": -0.0801,
+      "mean_sep_vs_ctrl_m": -0.2195,
+      "actual_pps": 1.4
+    },
+    "Pick & Pop": {
+      "n_shots": 184,
+      "mean_xp": 1.0223,
+      "mean_delta_xp": 0.0478,
+      "mean_delta_screen": 0.0667,
+      "mean_delta_read": -0.0189,
+      "mean_sep_vs_ctrl_m": 0.085,
+      "actual_pps": 1.1685
+    },
+    "Pick & Roll": {
+      "n_shots": 458,
+      "mean_xp": 1.0183,
+      "mean_delta_xp": 0.0331,
+      "mean_delta_screen": 0.0645,
+      "mean_delta_read": -0.0314,
+      "mean_sep_vs_ctrl_m": 0.0379,
+      "actual_pps": 0.821
+    },
+    "Pin-down": {
+      "n_shots": 43,
+      "mean_xp": 1.0271,
+      "mean_delta_xp": 0.0595,
+      "mean_delta_screen": 0.0798,
+      "mean_delta_read": -0.0203,
+      "mean_sep_vs_ctrl_m": 0.018,
+      "actual_pps": 1.2326
+    }
+  },
+  "by_coverage": {
+    "off_ball | Blitz": {
+      "n_shots": 20,
+      "mean_xp": 1.1797,
+      "mean_delta_xp": 0.2149,
+      "mean_delta_screen": 0.0843,
+      "mean_delta_read": 0.1306,
+      "mean_sep_vs_ctrl_m": 0.2093,
+      "actual_pps": 0.9
+    },
+    "off_ball | Drop/Soft": {
+      "n_shots": 69,
+      "mean_xp": 0.9943,
+      "mean_delta_xp": -0.0021,
+      "mean_delta_screen": 0.0632,
+      "mean_delta_read": -0.0653,
+      "mean_sep_vs_ctrl_m": -0.0117,
+      "actual_pps": 1.1449
+    },
+    "off_ball | Hedge/Show": {
+      "n_shots": 26,
+      "mean_xp": 1.099,
+      "mean_delta_xp": 0.1121,
+      "mean_delta_screen": 0.0879,
+      "mean_delta_read": 0.0242,
+      "mean_sep_vs_ctrl_m": 0.0312,
+      "actual_pps": 0.9231
+    },
+    "off_ball | Over": {
+      "n_shots": 6,
+      "mean_xp": 1.2203,
+      "mean_delta_xp": 0.2689,
+      "mean_delta_screen": 0.0561,
+      "mean_delta_read": 0.2127,
+      "mean_sep_vs_ctrl_m": -0.5537,
+      "actual_pps": 0.6667
+    },
+    "off_ball | Switch": {
+      "n_shots": 21,
+      "mean_xp": 1.009,
+      "mean_delta_xp": -0.0055,
+      "mean_delta_screen": 0.0879,
+      "mean_delta_read": -0.0934,
+      "mean_sep_vs_ctrl_m": 0.1688,
+      "actual_pps": 0.8571
+    },
+    "off_ball | Under": {
+      "n_shots": 7,
+      "mean_xp": 1.0309,
+      "mean_delta_xp": -0.0402,
+      "mean_delta_screen": 0.0768,
+      "mean_delta_read": -0.117,
+      "mean_sep_vs_ctrl_m": -0.1077,
+      "actual_pps": 1.4286
+    },
+    "on_ball | Blitz": {
+      "n_shots": 86,
+      "mean_xp": 1.0594,
+      "mean_delta_xp": 0.05,
+      "mean_delta_screen": 0.0225,
+      "mean_delta_read": 0.0275,
+      "mean_sep_vs_ctrl_m": -0.0705,
+      "actual_pps": 0.9302
+    },
+    "on_ball | Drop/Soft": {
+      "n_shots": 286,
+      "mean_xp": 1.0152,
+      "mean_delta_xp": 0.0433,
+      "mean_delta_screen": 0.0818,
+      "mean_delta_read": -0.0385,
+      "mean_sep_vs_ctrl_m": 0.013,
+      "actual_pps": 0.8986
+    },
+    "on_ball | Hedge/Show": {
+      "n_shots": 127,
+      "mean_xp": 1.0125,
+      "mean_delta_xp": 0.0361,
+      "mean_delta_screen": 0.0726,
+      "mean_delta_read": -0.0365,
+      "mean_sep_vs_ctrl_m": 0.1038,
+      "actual_pps": 0.9291
+    },
+    "on_ball | Over": {
+      "n_shots": 39,
+      "mean_xp": 1.0162,
+      "mean_delta_xp": 0.0095,
+      "mean_delta_screen": 0.0647,
+      "mean_delta_read": -0.0552,
+      "mean_sep_vs_ctrl_m": -0.0193,
+      "actual_pps": 0.9231
+    },
+    "on_ball | Switch": {
+      "n_shots": 185,
+      "mean_xp": 1.0356,
+      "mean_delta_xp": 0.0492,
+      "mean_delta_screen": 0.0614,
+      "mean_delta_read": -0.0122,
+      "mean_sep_vs_ctrl_m": 0.1114,
+      "actual_pps": 0.9892
+    },
+    "on_ball | Under": {
+      "n_shots": 19,
+      "mean_xp": 0.9759,
+      "mean_delta_xp": -0.0087,
+      "mean_delta_screen": -0.0175,
+      "mean_delta_read": 0.0088,
+      "mean_sep_vs_ctrl_m": 0.1161,
+      "actual_pps": 0.7895
+    }
+  },
+  "by_role": {
+    "beneficiary": {
+      "n_shots": 465,
+      "mean_xp": 0.9687,
+      "mean_delta_xp": 0.016,
+      "mean_delta_screen": 0.0571,
+      "mean_delta_read": -0.0411,
+      "actual_pps": 0.9398
+    },
+    "kickout_teammate": {
+      "n_shots": 232,
+      "mean_xp": 1.0821,
+      "mean_delta_xp": 0.0811,
+      "mean_delta_screen": 0.0684,
+      "mean_delta_read": 0.0127,
+      "actual_pps": 0.8103
+    },
+    "screener": {
+      "n_shots": 194,
+      "mean_xp": 1.1073,
+      "mean_delta_xp": 0.0649,
+      "mean_delta_screen": 0.0862,
+      "mean_delta_read": -0.0213,
+      "actual_pps": 1.1186
+    }
+  }
+}
