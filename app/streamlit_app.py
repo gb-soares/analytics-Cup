@@ -14,9 +14,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.components.correlation_scatter import render_correlation_scatter
+from app.components.delayed_advantage_tab import render_delayed_advantage_tab
+from app.components.duo_synergy_scouting_tab import render_duo_synergy_scouting_tab
+from app.components.shot_quality_matrix_tab import render_shot_quality_matrix_tab
 from app.components.shot_screen_explorer import render_shot_screen_explorer
 from app.components.tracking_player_2d import render_tracking_player_2d
 from src.config import MODELS_DIR, PROCESSED_DIR
+from src.delayed_advantage import build_delayed_advantage_dataset
 
 st.set_page_config(
     page_title="Liga ACB — Impact Tactique des Écrans sur la Qualité de Tir",
@@ -36,6 +40,11 @@ def load_core_datasets() -> dict:
         "season_players": pd.read_parquet(PROCESSED_DIR / "season_players_combined.parquet"),
         "season_teams": pd.read_parquet(PROCESSED_DIR / "season_teams.parquet"),
     }
+    delayed_path = micro / "shots_delayed_advantage.parquet"
+    if delayed_path.exists():
+        data["shots_delayed"] = pd.read_parquet(delayed_path)
+    else:
+        data["shots_delayed"] = build_delayed_advantage_dataset(df_shots=data["shots"], df_screens=data["screens"], save=True)
     xp_metrics_path = MODELS_DIR / "xp_metrics.json"
     causal_path = MODELS_DIR / "causal_delta_xp_report.json"
     data["xp_metrics"] = json.loads(xp_metrics_path.read_text(encoding="utf-8")) if xp_metrics_path.exists() else {}
@@ -72,10 +81,13 @@ def main() -> None:
             ci = c_rep.get("overall_delta_xp_ci95", [0, 0])
             st.write(f"- IC 95% bootstrap : `[{ci[0]:+.4f}, {ci[1]:+.4f}]`")
 
-    tab1, tab2, tab3 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
         "🎯 1. Explorateur Tirs & Écrans (FIBA)",
         "🎬 2. Visualiseur Séquences 25 fps",
         "📈 3. Corrélations 2D (Joueurs & Équipes)",
+        "🔁 4. Traceur d'Avantage Différé",
+        "🧭 5. Matrice Shot Quality vs Shot Making",
+        "🤝 6. Synergie Duos & Scouting Défensif",
     ])
 
     with tab1:
@@ -100,6 +112,27 @@ def main() -> None:
             season_teams=data["season_teams"],
             df_shots=data["shots"],
             df_screens=data["screens"],
+            rosters=data["rosters"],
+            matches=data["matches"],
+        )
+
+    with tab4:
+        render_delayed_advantage_tab(df_delayed=data["shots_delayed"])
+
+    with tab5:
+        render_shot_quality_matrix_tab(
+            df_delayed=data["shots_delayed"],
+            season_players=data["season_players"],
+            season_teams=data["season_teams"],
+            rosters=data["rosters"],
+            matches=data["matches"],
+        )
+
+    with tab6:
+        render_duo_synergy_scouting_tab(
+            df_delayed=data["shots_delayed"],
+            df_screens=data["screens"],
+            season_players=data["season_players"],
             rosters=data["rosters"],
             matches=data["matches"],
         )

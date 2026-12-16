@@ -17,9 +17,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.components.correlation_scatter import _prepare_micro_player_metrics, _prepare_micro_team_metrics
+from app.components.delayed_advantage_tab import CORE_CATS, compute_delayed_advantage_summary
+from app.components.duo_synergy_scouting_tab import prepare_defensive_scouting, prepare_duo_synergy_tables
+from app.components.shot_quality_matrix_tab import prepare_macro_matrix_data, prepare_micro_matrix_data
 from app.components.shot_screen_explorer import _plot_fiba_half_court_shots
 from app.components.tracking_player_2d import _build_25fps_animation
 from src.config import MODELS_DIR, PROCESSED_DIR
+from src.delayed_advantage import CAT_DELAYED_1, CAT_DELAYED_2, CAT_DIRECT, build_delayed_advantage_dataset
 from src.xp_model import FEATURE_COLS
 
 
@@ -114,12 +118,41 @@ def test_module5_viz_smoke() -> None:
     mt = _prepare_micro_team_metrics(shots, screens, matches)
     assert len(mp) > 50 and len(mt) > 10
 
-    # 4. Streamlit AppTest headless render
+    # 4. Module 6 / Tabs 4-6 checks (Delayed Advantage, Shot Quality Matrix, Duo Synergy & Scouting)
+    df_del = build_delayed_advantage_dataset(save=True)
+    assert len(df_del) == len(shots)
+    assert {CAT_DIRECT, CAT_DELAYED_1, CAT_DELAYED_2}.issubset(set(df_del["delay_category"].unique()))
+    # Verify FIBA FGA excludes missed fouled shots
+    missed_fouled = (df_del["fouled"].fillna(False)) & (~df_del["outcome"].fillna(False))
+    assert not df_del.loc[missed_fouled, "is_fiba_fga"].any()
+
+    summary4 = compute_delayed_advantage_summary(df_del, CORE_CATS)
+    assert len(summary4) == 3
+    assert summary4[["xP moyen", "PPS réel (FGA)", "ΔxP moyen", "ΔxP Création spatiale", "ΔxP Lecture offensive"]].notna().all().all()
+
+    season_players = pd.read_parquet(PROCESSED_DIR / "season_players_combined.parquet")
+    season_teams = pd.read_parquet(PROCESSED_DIR / "season_teams.parquet")
+    m5_micro = prepare_micro_matrix_data(df_del, rosters, matches, entity="Équipes", role_filter=None)
+    m5_macro = prepare_macro_matrix_data(season_teams, entity="Équipes")
+    assert len(m5_micro) >= 10 and m5_micro[["shot_quality", "pps_real", "shot_making"]].notna().all().all()
+    assert len(m5_macro) == 18 and m5_macro[["shot_quality", "pps_real", "shot_making"]].notna().all().all()
+
+    mat6, duos6 = prepare_duo_synergy_tables(df_del, season_players, rosters)
+    assert len(mat6) == 4 and mat6["mean_delta_xp"].notna().all()
+    assert len(duos6) > 10 and duos6["mean_delta_xp"].notna().all()
+
+    first_def_tid = int(screens["defTeamId"].dropna().iloc[0])
+    cov6, zone6 = prepare_defensive_scouting(df_del, screens, matches, first_def_tid)
+    assert len(cov6) > 0 and cov6["delta_xp_conceded"].notna().all()
+    assert len(zone6) > 0
+
+    # 5. Streamlit AppTest headless render across all 6 tabs
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=30)
+    at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=45)
     at.run()
     assert not at.exception, f"Streamlit AppTest failed with: {at.exception}"
-    print("[PASS] Module 5 visualization components + Streamlit AppTest passed cleanly")
+    assert len(at.tabs) == 6
+    print("[PASS] Module 5 & 6 visualization components (Tabs 1-6) + Streamlit AppTest passed cleanly")
 
 
 if __name__ == "__main__":
