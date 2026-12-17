@@ -18,6 +18,7 @@ from app.components.delayed_advantage_tab import render_delayed_advantage_tab
 from app.components.duo_synergy_scouting_tab import render_duo_synergy_scouting_tab
 from app.components.shot_quality_matrix_tab import render_shot_quality_matrix_tab
 from app.components.shot_screen_explorer import render_shot_screen_explorer
+from app.components.tactical_synthesis_tab import render_tactical_synthesis_tab
 from app.components.tracking_player_2d import render_tracking_player_2d
 from src.config import MODELS_DIR, PROCESSED_DIR
 from src.delayed_advantage import build_delayed_advantage_dataset
@@ -81,13 +82,14 @@ def main() -> None:
             ci = c_rep.get("overall_delta_xp_ci95", [0, 0])
             st.write(f"- IC 95% bootstrap : `[{ci[0]:+.4f}, {ci[1]:+.4f}]`")
 
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
         "🎯 1. Explorateur Tirs & Écrans (FIBA)",
         "🎬 2. Visualiseur Séquences 25 fps",
         "📈 3. Corrélations 2D (Joueurs & Équipes)",
         "🔁 4. Traceur d'Avantage Différé",
         "🧭 5. Matrice Shot Quality vs Shot Making",
         "🤝 6. Synergie Duos & Scouting Défensif",
+        "💡 7. Synthèse & Insights Tactiques",
     ])
 
     with tab1:
@@ -135,6 +137,17 @@ def main() -> None:
             season_players=data["season_players"],
             rosters=data["rosters"],
             matches=data["matches"],
+        )
+
+    with tab7:
+        render_tactical_synthesis_tab(
+            df_delayed=data["shots_delayed"],
+            df_screens=data["screens"],
+            season_players=data["season_players"],
+            season_teams=data["season_teams"],
+            rosters=data["rosters"],
+            matches=data["matches"],
+            causal_report=c_rep,
         )
 
 

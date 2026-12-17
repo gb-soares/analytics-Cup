@@ -300,6 +300,22 @@ def render_tracking_player_2d(
         "Lecteur 2D haute fréquence (25 images/seconde) superposant les 10 joueurs, le ballon (taille ∝ hauteur z), "
         "et les détections automatiques d'écrans porteurs (on-ball) et non-porteurs (off-ball)."
     )
+    with st.expander("Comment interpréter cette vue ?", expanded=False):
+        st.markdown(
+            "- **Rôle tactique** : validation vidéo 25 fps des mécanismes géométriques derrière un `ΔxP` élevé ou faible.\n"
+            "- **Points à observer** : angle du poseur d'écran (halo jaune), timing de la passe ou du *drive*, "
+            "réaction du défenseur (Drop, Switch, Blitz, Hedge) et *spacing* des 3 autres attaquants.\n"
+            "- **Filtre outliers ΔxP** : isolez rapidement les séquences les plus créatrices (hauts `ΔxP`) ou les pires lectures (bas `ΔxP`)."
+        )
+
+    focused = st.session_state.get("focused_possession")
+    if focused:
+        dxp_txt = f"{focused['delta_xp']:+.3f}" if focused.get("delta_xp") is not None else "—"
+        st.info(
+            f"🎬 **Séquence ciblée depuis Synthèse** : {focused['off_team_name']} vs {focused['def_team_name']} "
+            f"(Q{focused['period']} {focused['startGameClock']:.1f}s) — Tireur : **{focused['shooter_name']}** | "
+            f"`ΔxP = {dxp_txt}` (`chanceId={focused['chanceId']}`)"
+        )
 
     p_map = rosters.drop_duplicates("playerId").set_index("playerId")["playerName"].to_dict()
 
@@ -308,13 +324,24 @@ def render_tracking_player_2d(
         int(m["id"]): f"{m['id']} — {m['home_team']['name']} vs {m['away_team']['name']} ({m['home_score']}-{m['away_score']})"
         for _, m in matches.iterrows()
     }
-    col1, col2, col3 = st.columns([2, 1.5, 1.2])
+    col1, col2, col3, col4 = st.columns([1.8, 1.2, 1.2, 1.0])
     with col1:
         sel_gid = st.selectbox("Match (10 matchs 25 fps)", list(match_labels.keys()), format_func=lambda k: match_labels[k], key="anim_gid")
     with col2:
-        only_interesting = st.checkbox("Filtrer : séquences avec écran + tir", value=True, key="anim_interesting")
+        only_interesting = st.checkbox("Écran + tir uniquement", value=True, key="anim_interesting")
     with col3:
-        oriented_mode = st.checkbox("Vue demi-terrain offensif", value=True, key="anim_half")
+        outlier_mode = st.selectbox(
+            "Filtre ΔxP (outliers)",
+            [
+                "Toutes les séquences",
+                "Outliers hauts (Top ΔxP ≥ +0.12)",
+                "Outliers bas (Pires ΔxP ≤ -0.08)",
+                "Extrêmes combinés (|ΔxP| ≥ 0.12)",
+            ],
+            key="anim_outlier_mode",
+        )
+    with col4:
+        oriented_mode = st.checkbox("Demi-terrain offensif", value=True, key="anim_half")
 
     chances = pd.read_parquet(PROCESSED_DIR / "micro" / "chances.parquet")
     g_chances = chances[chances["gameId"] == sel_gid].copy()
@@ -322,8 +349,13 @@ def render_tracking_player_2d(
     g_shots = df_shots[df_shots["gameId"] == sel_gid].copy()
 
     sc_counts = g_screens.groupby("chanceId").size().rename("n_screens")
-    sh_counts = g_shots.groupby("chanceId").size().rename("n_shots")
-    g_chances = g_chances.merge(sc_counts, left_on="id", right_index=True, how="left").merge(sh_counts, left_on="id", right_index=True, how="left")
+    sh_agg = g_shots.groupby("chanceId").agg(
+        n_shots=("id", "count"),
+        max_dxp=("delta_xp", "max"),
+        min_dxp=("delta_xp", "min"),
+        abs_dxp=("delta_xp", lambda s: float(s.abs().max()) if s.notna().any() else np.nan),
+    )
+    g_chances = g_chances.merge(sc_counts, left_on="id", right_index=True, how="left").merge(sh_agg, left_on="id", right_index=True, how="left")
     g_chances["n_screens"] = g_chances["n_screens"].fillna(0).astype(int)
     g_chances["n_shots"] = g_chances["n_shots"].fillna(0).astype(int)
 
@@ -334,17 +366,27 @@ def render_tracking_player_2d(
     else:
         cand_ch = g_chances
 
+    if outlier_mode.startswith("Outliers hauts"):
+        cand_ch = cand_ch[cand_ch["max_dxp"].fillna(-999) >= 0.12].sort_values("max_dxp", ascending=False)
+    elif outlier_mode.startswith("Outliers bas"):
+        cand_ch = cand_ch[cand_ch["min_dxp"].fillna(999) <= -0.08].sort_values("min_dxp", ascending=True)
+    elif outlier_mode.startswith("Extrêmes"):
+        cand_ch = cand_ch[cand_ch["abs_dxp"].fillna(0) >= 0.12].sort_values("abs_dxp", ascending=False)
+    else:
+        cand_ch = cand_ch.sort_values(["period", "startFrame"])
+
     t_map = {}
     for _, m in matches.iterrows():
         t_map[int(m["home_team"]["id"])] = m["home_team"]["name"]
         t_map[int(m["away_team"]["id"])] = m["away_team"]["name"]
 
-    cand_ch = cand_ch.sort_values(["period", "startFrame"])
     ch_options = cand_ch["id"].tolist()
     ch_labels = {
         r["id"]: (
             f"Q{r['period']} {r['startGameClock']:.1f}s | {t_map.get(int(r['offTeamId']), r['offTeamId'])} | "
-            f"{r['n_screens']} écran(s), {r['n_shots']} tir(s) -> {r['outcome']}"
+            f"{r['n_screens']} écran(s), {r['n_shots']} tir(s)"
+            + (f" | ΔxP={r['max_dxp']:+.2f}" if pd.notna(r.get("max_dxp")) else "")
+            + f" -> {r['outcome']}"
         )
         for _, r in cand_ch.iterrows()
     }

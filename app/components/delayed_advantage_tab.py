@@ -189,6 +189,13 @@ def render_delayed_advantage_tab(df_delayed: pd.DataFrame) -> None:
         "Chaînage reconstruit chronologiquement via `passes` + `touches` (sans `passes.toReceiverId`), "
         "et `PPS` calculé sur les FGA FIBA (`shots` hors fautes manquées + `free_throws`)."
     )
+    with st.expander("Comment interpréter cette vue ?", expanded=False):
+        st.markdown(
+            "- **Direct (0 passe) vs Différé (1–2 passes)** : un écran crée souvent un avantage qui ne se concrétise qu'après "
+            "une rotation défensive et une ou deux passes de renversement (*Corner 3*).\n"
+            "- **Lecture des métriques** : comparez l'intention tactique (`xP`, `ΔxP`) à la conversion réelle (`PPS réel` sur FGA FIBA) "
+            "pour repérer les chaînes de passes qui génèrent les tirs les plus ouverts."
+        )
 
     f1, f2, f3 = st.columns([1.2, 1.2, 1.0])
     with f1:

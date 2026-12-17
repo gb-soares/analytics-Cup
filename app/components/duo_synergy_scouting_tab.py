@@ -168,6 +168,13 @@ def render_duo_synergy_scouting_tab(
         "Croise les archétypes de binômes (calculés sur les 293 matchs saison) avec le gain `ΔxP` sur 25 fps, "
         "et identifie les vulnérabilités défensives par couverture et par zone FIBA (`defTeamId`)."
     )
+    with st.expander("Comment interpréter cette vue ?", expanded=False):
+        st.markdown(
+            "- **Synergie offensive** : la matrice `Porteur × Poseur` révèle quels profils saisonniers (ex. *Gestionnaire × Popper*) "
+            "maximisent le `ΔxP` et la séparation créée (`m`).\n"
+            "- **Scouting défensif** : sélectionnez un adversaire (`defTeamId`) pour identifier sa couverture la plus fréquente "
+            "et la combinaison `Couverture × Zone FIBA` où il concède le plus de `ΔxP`."
+        )
 
     # --- Section 1: Duo Archetypes & Top 10 ---
     st.markdown("### 1. Matrice des archétypes (Porteur × Poseur) & Top 10 duos")

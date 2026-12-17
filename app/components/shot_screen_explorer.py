@@ -201,6 +201,31 @@ def render_shot_screen_explorer(
         "Analyse spatiale des tirs et des écrans détectés à 25 fps sur les 10 matchs Liga ACB 2025-2026 "
         "(coordonnées calibrées en mètres FIBA, panier offensif à x = -12,42 m)."
     )
+    with st.expander("Comment interpréter cette vue ?", expanded=False):
+        st.markdown(
+            "- **Carte FIBA** : chaque marque représente un tir (cercle = réussi, croix = manqué). Les triangles bleus "
+            "et lignes pointillées relient la position exacte de l'écran (25 fps) au point de tir.\n"
+            "- **ΔxP (Gain causal)** : compare le `xP` du tir après écran à des tirs sans écran appariés (`k-NN` sur "
+            "le contexte initial). Décomposition : **Création spatiale** (séparation générée) + **Lecture offensive** (choix du tir)."
+        )
+
+    focused = st.session_state.get("focused_possession")
+    isolate_focused = False
+    if focused:
+        fc1, fc2, fc3 = st.columns([2.6, 1.0, 0.7])
+        with fc1:
+            dxp_txt = f"{focused['delta_xp']:+.3f}" if focused.get("delta_xp") is not None else "—"
+            st.info(
+                f"🎯 **Focus depuis Synthèse** : {focused['off_team_name']} vs {focused['def_team_name']} "
+                f"(Q{focused['period']} {focused['startGameClock']:.1f}s) — Tireur : **{focused['shooter_name']}** | "
+                f"`{focused['screen_subtype']}` / `{focused['screen_coverage']}` | `ΔxP = {dxp_txt}`"
+            )
+        with fc2:
+            isolate_focused = st.checkbox("Isoler cette possession", value=False, key="exp_isolate_focus")
+        with fc3:
+            if st.button("Effacer focus", key="exp_clear_focus"):
+                del st.session_state["focused_possession"]
+                st.rerun()
 
     p_map, t_map = _build_lookup_maps(rosters, matches)
 
@@ -287,6 +312,8 @@ def render_shot_screen_explorer(
         mask &= df["delta_xp"].between(sel_dxp[0], sel_dxp[1])
 
     df_filt = df[mask].copy()
+    if isolate_focused and focused:
+        df_filt = df[df["chanceId"] == focused["chanceId"]].copy()
 
     # KPI Row
     k1, k2, k3, k4, k5 = st.columns(5)
@@ -305,6 +332,19 @@ def render_shot_screen_explorer(
     col_court, col_stats = st.columns([1.25, 1.0])
     with col_court:
         fig = _plot_fiba_half_court_shots(df_filt, color_mode, show_links)
+        if focused and not df_filt.empty:
+            foc_rows = df_filt[df_filt["chanceId"] == focused["chanceId"]]
+            if not foc_rows.empty:
+                ax0 = fig.axes[0]
+                ax0.scatter(
+                    foc_rows["loc_x_m"],
+                    foc_rows["loc_y_m"],
+                    s=260,
+                    facecolors="none",
+                    edgecolors="#facc15",
+                    linewidths=2.4,
+                    zorder=8,
+                )
         st.pyplot(fig, width="stretch")
         plt.close(fig)
 

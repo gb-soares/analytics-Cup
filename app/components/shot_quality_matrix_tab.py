@@ -241,6 +241,14 @@ def render_shot_quality_matrix_tab(
         "Dissocie la qualité des situations créées par le système d'écran (`xP` ou `eFG% attendu`) "
         "de l'adresse pure des tireurs (`PPS réel − xP` ou `eFG% réel − eFG% attendu`)."
     )
+    with st.expander("Comment interpréter cette vue ?", expanded=False):
+        st.markdown(
+            "- **Biais de sélection & `ΔxP`** : un joueur ou une équipe peut afficher un `PPS` élevé simplement grâce à une adresse "
+            "exceptionnelle sur des tirs difficiles (Quadrant 3), ou au contraire sous-performer malgré d'excellents tirs créés "
+            "par les écrans (Quadrant 2 — *sur-performeur tactique*).\n"
+            "- **Actionnable** : croisez le `xP` (axe X) et le `ΔxP` moyen (infobulle/tableau) avec l'adresse (`PPS − xP`, axe Y) "
+            "avant de conclure à l'efficacité d'un système."
+        )
 
     c1, c2, c3, c4 = st.columns([1.2, 1.0, 1.1, 1.1])
     with c1:

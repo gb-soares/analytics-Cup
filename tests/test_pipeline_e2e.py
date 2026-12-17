@@ -21,6 +21,7 @@ from app.components.delayed_advantage_tab import CORE_CATS, compute_delayed_adva
 from app.components.duo_synergy_scouting_tab import prepare_defensive_scouting, prepare_duo_synergy_tables
 from app.components.shot_quality_matrix_tab import prepare_macro_matrix_data, prepare_micro_matrix_data
 from app.components.shot_screen_explorer import _plot_fiba_half_court_shots
+from app.components.tactical_synthesis_tab import compute_tactical_synthesis
 from app.components.tracking_player_2d import _build_25fps_animation
 from src.config import MODELS_DIR, PROCESSED_DIR
 from src.delayed_advantage import CAT_DELAYED_1, CAT_DELAYED_2, CAT_DIRECT, build_delayed_advantage_dataset
@@ -146,13 +147,29 @@ def test_module5_viz_smoke() -> None:
     assert len(cov6) > 0 and cov6["delta_xp_conceded"].notna().all()
     assert len(zone6) > 0
 
-    # 5. Streamlit AppTest headless render across all 6 tabs
+    # 5. Tab 7 Tactical Synthesis check
+    syn7 = compute_tactical_synthesis(
+        df_delayed=df_del,
+        df_screens=screens,
+        season_players=season_players,
+        season_teams=season_teams,
+        rosters=rosters,
+        matches=matches,
+    )
+    assert syn7["causal"]["n_scr"] > 0 and syn7["causal"]["n_ctrl"] > 0
+    assert not syn7["delay_summary"].empty
+    assert not syn7["scouting"]["top_duos"].empty
+    assert not syn7["scouting"]["def_vuln"].empty
+
+    # 6. Streamlit AppTest headless render across all 7 tabs
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=45)
     at.run()
     assert not at.exception, f"Streamlit AppTest failed with: {at.exception}"
-    assert len(at.tabs) == 6
-    print("[PASS] Module 5 & 6 visualization components (Tabs 1-6) + Streamlit AppTest passed cleanly")
+    tab_labels = [t.label for t in at.tabs]
+    assert "💡 7. Synthèse & Insights Tactiques" in tab_labels
+    assert len(at.tabs) >= 7
+    print("[PASS] Module 5 & 6 visualization components (Tabs 1-7) + Streamlit AppTest passed cleanly")
 
 
 if __name__ == "__main__":

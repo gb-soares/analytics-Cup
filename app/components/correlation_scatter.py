@@ -114,6 +114,13 @@ def render_correlation_scatter(
         "Croisez librement une métrique liée aux **écrans** (Axe X) et une métrique liée au **scoring / qualité de tir** (Axe Y) "
         "à l'échelle saison complète (293 matchs) ou sur l'échantillon tracking 25 fps (10 matchs, incluant `xP` et `ΔxP`)."
     )
+    with st.expander("Comment interpréter cette vue ?", expanded=False):
+        st.markdown(
+            "- **Validation Macro (293 matchs) vs Micro (10 matchs)** : utilisez le mode *Saison complète* pour vérifier la stabilité "
+            "des tendances de volume/adresse sur 293 matchs, et le mode *Tracking 25 fps* pour relier ces profils au `xP` et au `ΔxP`.\n"
+            "- **Prudence statistique** : la droite OLS et le `R²` mesurent une corrélation descriptive (pas un effet causal) ; "
+            "filtrez par volume minimum pour éviter les outliers à faible échantillon."
+        )
 
     c1, c2, c3 = st.columns([1.4, 1.2, 1.0])
     with c1:
