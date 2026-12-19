@@ -3,6 +3,7 @@ name = "liga-acb-screen-xp"
 version = "0.2.0"
 description = "Étude tactique Liga ACB 2025-2026 : impact des écrans sur la qualité de tir (xP, ΔxP, avantage différé, synergies & scouting 25 fps)"
 readme = "README.md"
+license = { file = "LICENSE.md" }
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.0",

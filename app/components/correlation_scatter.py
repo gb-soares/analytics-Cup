@@ -10,6 +10,7 @@ import streamlit as st
 from scipy import stats
 
 
+@st.cache_data(show_spinner=False)
 def _prepare_micro_player_metrics(
     df_shots: pd.DataFrame,
     df_screens: pd.DataFrame,
@@ -61,6 +62,7 @@ def _prepare_micro_player_metrics(
     return merged
 
 
+@st.cache_data(show_spinner=False)
 def _prepare_micro_team_metrics(
     df_shots: pd.DataFrame,
     df_screens: pd.DataFrame,

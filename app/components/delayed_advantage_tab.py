@@ -12,6 +12,15 @@ from matplotlib.patches import Rectangle
 from mplbasketball import Court
 
 from src.config import PAINT_X_MAX_M, THREE_PT_ARC_BREAK_X_M, THREE_PT_CORNER_Y_M, HALF_WIDTH_M
+from src.tactical_decision import (
+    DEFENSE_TYPES,
+    DEF_ROLES,
+    OFF_ROLES,
+    PRESETS,
+    SCREEN_TYPES,
+    evaluate_tactical_choices,
+    load_possession_snapshot,
+)
 from src.delayed_advantage import (
     CAT_DELAYED_1,
     CAT_DELAYED_2,
@@ -28,6 +37,7 @@ CAT_COLORS = {
 }
 
 
+@st.cache_data(show_spinner=False)
 def compute_delayed_advantage_summary(
     df_delayed: pd.DataFrame,
     categories: list[str],
@@ -101,7 +111,7 @@ def _plot_fiba_direct_vs_delayed_courts(
             court_color="#1e293b",
             paint_color="#283548",
             line_color="#cbd5e1",
-            line_width=1.5,
+            line_width=0.06,
         )
         ax.set_xlim(-14.6, 0.8)
         ax.set_ylim(-8.1, 8.1)
@@ -300,3 +310,256 @@ def render_delayed_advantage_tab(df_delayed: pd.DataFrame) -> None:
     fig_court = _plot_fiba_direct_vs_delayed_courts(df_direct, df_rev)
     st.pyplot(fig_court, use_container_width=True)
     plt.close(fig_court)
+
+    st.markdown("---")
+    _render_tactical_decision_tool(df_delayed)
+
+
+def _plot_tactical_decision_court(
+    off_players: dict[str, tuple[float, float]],
+    def_players: dict[str, tuple[float, float]],
+    xp_by_role: dict[str, float],
+    summary: dict,
+    screen_type: str,
+    defense_type: str,
+) -> plt.Figure:
+    """Plot FIBA half-court with 5 attackers, 5 defenders, xP per option, and recommended path."""
+    best_role = summary["best_role"]
+    action_type = summary["best_action_type"]
+    relay_role = summary.get("best_relay")
+    end_xy = summary.get("best_end_xy", off_players[best_role])
+
+    court = Court(court_type="fiba", origin="center", units="m")
+    fig, ax = plt.subplots(figsize=(8.8, 6.2), dpi=130)
+    fig.patch.set_facecolor("#0f172a")
+    court.draw(
+        ax=ax,
+        orientation="hl",
+        court_color="#1e293b",
+        paint_color="#283548",
+        line_color="#cbd5e1",
+        line_width=0.06,
+    )
+    ax.set_xlim(-14.6, 0.8)
+    ax.set_ylim(-8.1, 8.1)
+    ax.set_title(
+        f"Situation : {screen_type} vs {defense_type} — {summary['best_option']}",
+        color="#f8fafc",
+        fontsize=10.5,
+        fontweight="bold",
+        pad=8,
+    )
+
+    # Screen link between Porteur and Poseur
+    px, py = off_players["Porteur"]
+    sx, sy = off_players["Poseur"]
+    ax.plot([px, sx], [py, sy], color="#fbbf24", linestyle="--", linewidth=1.6, alpha=0.8, zorder=3)
+
+    # Recommended action trajectory
+    if action_type == "2p" and relay_role:
+        rx, ry = off_players[relay_role]
+        tx, ty = off_players[best_role]
+        ax.annotate("", xy=(rx, ry), xytext=(px, py),
+                    arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
+        ax.annotate("", xy=(tx, ty), xytext=(rx, ry),
+                    arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
+    elif action_type == "drive":
+        tx, ty = off_players[best_role]
+        ex, ey = end_xy
+        ax.annotate("", xy=(tx, ty), xytext=(px, py),
+                    arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
+        ax.annotate("", xy=(ex, ey), xytext=(tx, ty),
+                    arrowprops=dict(arrowstyle="->", color="#f97316", lw=2.4, ls="--", shrinkA=8, shrinkB=6), zorder=4)
+    elif action_type == "roll":
+        ex, ey = end_xy
+        ax.annotate("", xy=(ex, ey), xytext=(px, py),
+                    arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=6), zorder=4)
+        ax.annotate("", xy=(ex, ey), xytext=(sx, sy),
+                    arrowprops=dict(arrowstyle="->", color="#f97316", lw=2.0, ls="--", shrinkA=8, shrinkB=6), zorder=4)
+    elif best_role != "Porteur":
+        tx, ty = off_players[best_role]
+        ax.annotate("", xy=(tx, ty), xytext=(px, py),
+                    arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.6, shrinkA=10, shrinkB=10), zorder=4)
+
+    # Plot offensive players with xP labels
+    for role in OFF_ROLES:
+        ox, oy = off_players[role]
+        is_best = role == best_role
+        xp_val = xp_by_role.get(role, 0.0)
+        ax.scatter(
+            [ox], [oy],
+            s=190 if is_best else 135,
+            c="#22c55e" if is_best else "#38bdf8",
+            edgecolors="#f8fafc",
+            linewidths=1.8 if is_best else 1.0,
+            zorder=5,
+        )
+        ax.text(
+            ox, oy + 0.42,
+            f"{role}\nxP={xp_val:.2f}",
+            color="#f8fafc",
+            fontsize=8.2,
+            fontweight="bold" if is_best else "normal",
+            ha="center",
+            va="bottom",
+            zorder=6,
+        )
+
+    # Plot defenders
+    for role in DEF_ROLES:
+        dx, dy = def_players[role]
+        ax.scatter(
+            [dx], [dy],
+            s=115,
+            c="#f43f5e",
+            marker="X",
+            edgecolors="#0f172a",
+            linewidths=0.6,
+            zorder=5,
+        )
+
+    legend_handles = [
+        Line2D([0], [0], marker="o", color="w", label="Attaquant", markerfacecolor="#38bdf8", markersize=8, linestyle="None"),
+        Line2D([0], [0], marker="o", color="w", label="Meilleur choix", markerfacecolor="#22c55e", markersize=9, linestyle="None"),
+        Line2D([0], [0], marker="X", color="w", label="Défenseur", markerfacecolor="#f43f5e", markersize=8, linestyle="None"),
+    ]
+    ax.legend(handles=legend_handles, loc="upper right", facecolor="#0f172a", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.5)
+    fig.tight_layout()
+    return fig
+
+
+def _render_tactical_decision_tool(df_delayed: pd.DataFrame) -> None:
+    """Interactive post-screen tactical decision advisor (presets or 25fps possession + free adjustment)."""
+    st.subheader("🎯 Outil de Décision Tactique : Meilleur choix après écran")
+    st.markdown(
+        "Chargez un **préset tactique** ou une **vraie possession 25 fps**, ajustez librement les positions `(x, y)` "
+        "et obtenez le **meilleur choix statistique** combinant le modèle spatial `xP`, le couloir de passe et l'historique `(écran × défense)`."
+    )
+
+    c_src, c_scr, c_def, c_clk = st.columns([1.3, 1.0, 1.0, 0.8])
+    with c_src:
+        src_mode = st.radio(
+            "Point de départ",
+            options=["Préset tactique", "Possession réelle 25 fps"],
+            horizontal=True,
+            key="td_src_mode",
+        )
+    with c_scr:
+        sel_screen = st.selectbox("Type d'écran", SCREEN_TYPES, key="td_screen_type")
+    with c_def:
+        sel_defense = st.selectbox("Type de défense", DEFENSE_TYPES, key="td_defense_type")
+    with c_clk:
+        shot_clock = st.slider("Horloge (s)", min_value=2, max_value=24, value=12, key="td_shot_clock")
+
+    # Determine base coordinates from preset or real 25fps possession
+    if src_mode == "Préset tactique":
+        preset_name = st.selectbox("Choisir un préset", list(PRESETS.keys()), key="td_preset_name")
+        base_sig = f"preset:{preset_name}"
+        base_coords = PRESETS[preset_name]
+    else:
+        screened_poss = df_delayed[
+            df_delayed["has_screen"].astype(bool) & df_delayed["screen_frame"].notna()
+        ].copy()
+        if screened_poss.empty:
+            st.warning("Aucune possession 25 fps avec écran disponible.")
+            base_sig = "preset:5-Out PnR Haut"
+            base_coords = PRESETS["5-Out PnR Haut"]
+        else:
+            screened_poss["label"] = (
+                "Match " + screened_poss["gameId"].astype(str)
+                + " | " + screened_poss["screen_subtype"].astype(str)
+                + " vs " + screened_poss["screen_coverage"].astype(str)
+                + " | ΔxP=" + screened_poss["delta_xp"].map(lambda v: f"{v:+.3f}")
+            )
+            sel_label = st.selectbox(
+                "Charger une possession réelle (frame de l'écran)",
+                screened_poss["label"].head(60).tolist(),
+                key="td_real_poss",
+            )
+            row = screened_poss[screened_poss["label"] == sel_label].iloc[0]
+            base_sig = f"real:{int(row['gameId'])}:{int(row['screen_frame'])}"
+            snap = load_possession_snapshot(
+                game_id=int(row["gameId"]),
+                screen_frame=int(row["screen_frame"]),
+                off_team_id=int(row["offTeamId"]),
+                screener_id=row.get("screener_id", np.nan),
+                beneficiary_id=row.get("beneficiary_id", np.nan),
+            )
+            base_coords = snap if snap is not None else PRESETS["5-Out PnR Haut"]
+
+    # Sync widget state when base preset/possession changes
+    if st.session_state.get("td_loaded_sig") != base_sig:
+        for role, (x_v, y_v) in base_coords["off"].items():
+            st.session_state[f"td_off_x_{role}"] = float(x_v)
+            st.session_state[f"td_off_y_{role}"] = float(y_v)
+        for role, (x_v, y_v) in base_coords["def"].items():
+            st.session_state[f"td_def_x_{role}"] = float(x_v)
+            st.session_state[f"td_def_y_{role}"] = float(y_v)
+        st.session_state["td_loaded_sig"] = base_sig
+
+    with st.expander("Ajuster librement les positions des 10 joueurs (mètres FIBA)", expanded=False):
+        col_o, col_d = st.columns(2)
+        with col_o:
+            st.markdown("**Attaquants (`x ∈ [-13.8, -0.2]`, `y ∈ [-7.3, 7.3]`)**")
+            for role in OFF_ROLES:
+                c1, c2 = st.columns(2)
+                c1.slider(f"{role} X", -13.8, -0.2, step=0.2, key=f"td_off_x_{role}")
+                c2.slider(f"{role} Y", -7.3, 7.3, step=0.2, key=f"td_off_y_{role}")
+        with col_d:
+            st.markdown("**Défenseurs (`x ∈ [-13.8, -0.2]`, `y ∈ [-7.3, 7.3]`)**")
+            for role in DEF_ROLES:
+                c1, c2 = st.columns(2)
+                c1.slider(f"{role} X", -13.8, -0.2, step=0.2, key=f"td_def_x_{role}")
+                c2.slider(f"{role} Y", -7.3, 7.3, step=0.2, key=f"td_def_y_{role}")
+
+    off_players = {
+        role: (float(st.session_state[f"td_off_x_{role}"]), float(st.session_state[f"td_off_y_{role}"]))
+        for role in OFF_ROLES
+    }
+    def_players = {
+        role: (float(st.session_state[f"td_def_x_{role}"]), float(st.session_state[f"td_def_y_{role}"]))
+        for role in DEF_ROLES
+    }
+
+    df_ranked, summary = evaluate_tactical_choices(
+        off_players=off_players,
+        def_players=def_players,
+        screen_type=sel_screen,
+        defense_type=sel_defense,
+        shot_clock=float(shot_clock),
+        df_delayed=df_delayed,
+    )
+
+    st.success(
+        f"**Meilleur choix statistique : {summary['best_option']}** — "
+        f"Score tactique `{summary['best_score']:.3f}` | `xP géométrique = {summary['best_xp']:.3f}` pts/tir "
+        f"(référence 2 passes / renversement sur {sel_screen} × {sel_defense} : `ΔxP = {summary['delayed_2p_dxp']:+.4f}`, `N = {summary['delayed_2p_n']}`)."
+    )
+
+    c_map, c_tbl = st.columns([1.15, 1.0])
+    with c_map:
+        fig_td = _plot_tactical_decision_court(
+            off_players=off_players,
+            def_players=def_players,
+            xp_by_role=summary["xp_by_role"],
+            summary=summary,
+            screen_type=sel_screen,
+            defense_type=sel_defense,
+        )
+        st.pyplot(fig_td, use_container_width=True)
+        plt.close(fig_td)
+
+    with c_tbl:
+        st.markdown("**Classement comparatif (0, 1 passe C&S / Roll / Drive, 2 passes)**")
+        disp_cols = [c for c in df_ranked.columns if c not in ("role", "action_type", "relay_role", "end_xy")]
+        st.dataframe(
+            df_ranked[disp_cols].style.format({
+                "xP géométrique": "{:.3f}",
+                "Faisabilité passe": "{:.2f}",
+                "Couloir déf. (m)": "{:.2f}",
+                "ΔxP hist. (écran×déf.)": "{:+.4f}",
+                "Score tactique": "{:.3f}",
+            }, na_rep="—"),
+            use_container_width=True,
+            hide_index=True,
+        )

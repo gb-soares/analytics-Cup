@@ -30,7 +30,6 @@ from src.xp_model import FEATURE_COLS
 SPATIAL_DEF_COLS: list[str] = [
     "closest_def_dist_m",
     "second_def_dist_m",
-    "n_def_within_2m",
     "def_closing_speed_mps",
     "contest_angle_deg",
     "contest_corridor_pressure",
@@ -41,9 +40,7 @@ READ_SELECTION_COLS: list[str] = [
     "dist_hoop_m",
     "angle_abs_deg",
     "is_three",
-    "in_ra",
     "in_paint",
-    "is_corner_3",
     "shooter_speed_mps",
     "shooter_radial_vel_mps",
     "shooter_lateral_speed_mps",

@@ -84,6 +84,11 @@ def _fiba_court_shapes(oriented_half: bool = False) -> list[dict]:
 
 
 @st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
+def _load_chances() -> pd.DataFrame:
+    return pd.read_parquet(PROCESSED_DIR / "micro" / "chances.parquet")
+
+
 def _load_game_tracking(game_id: int) -> pd.DataFrame:
     return pd.read_parquet(PROCESSED_DIR / "tracking" / f"{game_id}.parquet")
 
@@ -96,6 +101,12 @@ def _build_25fps_animation(
     off_team_id: int,
     oriented_mode: bool,
     step_frames: int = 1,
+    home_team_id: int | None = None,
+    away_team_id: int | None = None,
+    home_team_name: str = "Dom.",
+    away_team_name: str = "Ext.",
+    chance_home_score: int = 0,
+    chance_away_score: int = 0,
 ) -> go.Figure:
     """Create Plotly 25fps interactive animation of players, ball, trails, and detected screens."""
     x_col = "x_off_m" if oriented_mode else "x_m"
@@ -107,6 +118,38 @@ def _build_25fps_animation(
     # Group tracking by frameIdx for fast lookup
     by_frame = {int(f): grp for f, grp in tr_seq.groupby("frameIdx", sort=False)}
     trail_len = 20  # 0.8s trail
+
+    def _shot_is_success(row: pd.Series) -> bool:
+        outcome = row.get("outcome")
+        if pd.isna(outcome):
+            return False
+        if isinstance(outcome, (bool, np.bool_)):
+            return bool(outcome)
+        if isinstance(outcome, (int, float, np.integer, np.floating)):
+            return float(outcome) > 0
+        return str(outcome).strip().lower() in {"1", "true", "made", "yes", "fgm", "réussi", "success"}
+
+    def _score_at_frame(f_idx: int) -> tuple[int, int]:
+        home_score = int(chance_home_score)
+        away_score = int(chance_away_score)
+        if seq_shots.empty:
+            return home_score, away_score
+
+        for _, shot in seq_shots.sort_values("startFrame").iterrows():
+            shot_frame = pd.to_numeric(pd.Series([shot.get("startFrame")]), errors="coerce").iloc[0]
+            if pd.isna(shot_frame) or float(shot_frame) > f_idx or not _shot_is_success(shot):
+                continue
+            points = int(pd.to_numeric(pd.Series([shot.get("points_scored", shot.get("shot_value", 0))]), errors="coerce").fillna(0).iloc[0])
+            shot_team = int(shot["offTeamId"]) if pd.notna(shot.get("offTeamId")) else off_team_id
+            if shot_team == home_team_id:
+                home_score += points
+            elif shot_team == away_team_id:
+                away_score += points
+        return home_score, away_score
+
+    def _score_label(f_idx: int) -> str:
+        home_score, away_score = _score_at_frame(f_idx)
+        return f"SCORE {home_team_name} {home_score} — {away_team_name} {away_score}"
 
     plotly_frames: list[go.Frame] = []
 
@@ -144,9 +187,27 @@ def _build_25fps_animation(
 
         # Active shot marker near shot frame
         act_sh = seq_shots[(seq_shots["startFrame"] >= f_idx - 12) & (seq_shots["startFrame"] <= f_idx + 12)] if not seq_shots.empty else pd.DataFrame()
-        sh_x = act_sh["loc_x_m"].tolist() if (oriented_mode and not act_sh.empty) else []
-        sh_y = act_sh["loc_y_m"].tolist() if (oriented_mode and not act_sh.empty) else []
-        sh_txt = [f"TIR xP={r['xp']:.2f} | ΔxP={r['delta_xp']:+.2f}" if pd.notna(r.get("delta_xp")) else f"TIR xP={r['xp']:.2f}" for _, r in act_sh.iterrows()] if (oriented_mode and not act_sh.empty) else []
+        sh_x: list[float] = []
+        sh_y: list[float] = []
+        sh_txt: list[str] = []
+        sh_colors: list[str] = []
+        sh_symbols: list[str] = []
+        if not act_sh.empty:
+            for _, r in act_sh.iterrows():
+                shot_x = float(r["loc_x_m"])
+                if oriented_mode:
+                    shot_x *= 1.0 if bool(r.get("leftHoop", True)) else -1.0
+                sh_x.append(shot_x)
+                sh_y.append(float(r["loc_y_m"]))
+
+                success = _shot_is_success(r)
+                shot_score_h, shot_score_a = _score_at_frame(int(r["startFrame"]))
+                xp_txt = f"xP={float(r['xp']):.2f}" if pd.notna(r.get("xp")) else "xP=—"
+                dxp_txt = f"ΔxP={float(r['delta_xp']):+.2f}" if pd.notna(r.get("delta_xp")) else "ΔxP=—"
+                result_txt = "✓ RÉUSSI" if success else "✕ MANQUÉ"
+                sh_txt.append(f"{result_txt} | {xp_txt} | {dxp_txt}<br>Score {shot_score_h}-{shot_score_a}")
+                sh_colors.append("#22c55e" if success else "#ef4444")
+                sh_symbols.append("circle" if success else "x")
 
         off_hover = [
             f"{p_map.get(int(r['playerId']), str(r['playerId']))} (#{r['jersey']})<br>Vitesse: {r['speed_mps']:.2f} m/s"
@@ -211,9 +272,9 @@ def _build_25fps_animation(
             go.Scatter(
                 x=sh_x, y=sh_y,
                 mode="markers+text",
-                marker=dict(size=24, symbol="star", color="#22c55e", line=dict(color="#ffffff", width=1.5)),
-                text=sh_txt, textposition="bottom center", textfont=dict(color="#4ade80", size=11),
-                name="Tir",
+                marker=dict(size=24, symbol=sh_symbols, color=sh_colors, line=dict(color="#ffffff", width=1.5)),
+                text=sh_txt, textposition="bottom center", textfont=dict(size=11),
+                name="Tir (vert = réussi, rouge = manqué)",
             ),
         ]
 
@@ -227,7 +288,7 @@ def _build_25fps_animation(
             go.Frame(
                 data=_frame_traces(int(f_idx)),
                 name=str(int(f_idx)),
-                layout=go.Layout(title_text=f"Frame {int(f_idx)} | GameClock: {gc:.1f}s | ShotClock: {sc_str}"),
+                layout=go.Layout(title_text=f"Frame {int(f_idx)} | {_score_label(int(f_idx))} | GameClock: {gc:.1f}s | ShotClock: {sc_str}"),
             )
         )
 
@@ -343,7 +404,7 @@ def render_tracking_player_2d(
     with col4:
         oriented_mode = st.checkbox("Demi-terrain offensif", value=True, key="anim_half")
 
-    chances = pd.read_parquet(PROCESSED_DIR / "micro" / "chances.parquet")
+    chances = _load_chances()
     g_chances = chances[chances["gameId"] == sel_gid].copy()
     g_screens = df_screens[df_screens["gameId"] == sel_gid].copy()
     g_shots = df_shots[df_shots["gameId"] == sel_gid].copy()
@@ -422,6 +483,10 @@ def render_tracking_player_2d(
     seq_screens = g_screens[g_screens["chanceId"] == sel_cid].copy()
     seq_shots = g_shots[g_shots["chanceId"] == sel_cid].copy()
 
+    match_row = matches[matches["id"] == sel_gid].iloc[0]
+    home_team_id = int(match_row["home_team"]["id"])
+    away_team_id = int(match_row["away_team"]["id"])
+
     fig = _build_25fps_animation(
         tr_seq=tr_seq,
         seq_screens=seq_screens,
@@ -430,6 +495,12 @@ def render_tracking_player_2d(
         off_team_id=int(ch_row["offTeamId"]),
         oriented_mode=oriented_mode,
         step_frames=step_frames,
+        home_team_id=home_team_id,
+        away_team_id=away_team_id,
+        home_team_name=str(match_row["home_team"]["name"]),
+        away_team_name=str(match_row["away_team"]["name"]),
+        chance_home_score=int(ch_row["homeStartScore"]),
+        chance_away_score=int(ch_row["awayStartScore"]),
     )
     st.plotly_chart(fig, width="stretch")
 
@@ -453,8 +524,11 @@ def render_tracking_player_2d(
         if not seq_shots.empty:
             disp_sh = seq_shots.copy()
             disp_sh["Tireur"] = disp_sh["shooterId"].map(p_map).fillna(disp_sh["shooterId"].astype(str))
+            disp_sh["Résultat"] = disp_sh["outcome"].apply(
+                lambda v: "✓ Réussi" if (bool(v) if isinstance(v, (bool, np.bool_)) else str(v).strip().lower() in {"1", "true", "fgm", "made", "réussi"}) else "✕ Manqué"
+            )
             st.dataframe(
-                disp_sh[["startFrame", "Tireur", "shot_value", "outcome", "dist_hoop_m", "closest_def_dist_m", "xp", "delta_xp", "delta_xp_screen_creation", "delta_xp_offensive_read"]].round(3),
+                disp_sh[["startFrame", "Tireur", "Résultat", "shot_value", "dist_hoop_m", "closest_def_dist_m", "xp", "delta_xp", "delta_xp_screen_creation", "delta_xp_offensive_read"]].round(3),
                 width="stretch",
                 height=180,
             )

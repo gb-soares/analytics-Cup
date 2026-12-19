@@ -4,12 +4,14 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Données brutes et lourdes (à garder en local ou sur Drive/HuggingFace)
+# Données brutes et traitées (non redistribuées dans le dépôt public)
 opendata-basketball/
 data/raw/
-# Décommente la ligne suivante si tes fichiers parquet dépassent 50-100 Mo :
-# data/processed/tracking/*.parquet
+data/processed/
 
 # Fichiers système
 .DS_Store
 Thumbs.db
+
+# IDE
+.idea/

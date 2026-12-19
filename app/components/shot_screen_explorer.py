@@ -42,7 +42,7 @@ def _plot_fiba_half_court_shots(
         court_color="#1e293b",
         paint_color="#283548",
         line_color="#cbd5e1",
-        line_width=1.2,
+        line_width=0.06,
     )
     ax.set_xlim(-14.6, 0.8)
     ax.set_ylim(-8.1, 8.1)

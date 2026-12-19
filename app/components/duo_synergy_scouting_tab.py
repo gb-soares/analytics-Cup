@@ -16,6 +16,7 @@ SCREENER_POPPER = "Popper / Extérieur"
 SCREENER_ROLLER = "Roller Intérieur"
 
 
+@st.cache_data(show_spinner=False)
 def _load_alias_map() -> dict[int, int]:
     """Load player_id -> canonical_player_id alias map if available."""
     if not ALIASES_CSV.exists():
@@ -24,6 +25,7 @@ def _load_alias_map() -> dict[int, int]:
     return dict(zip(al["player_id"].astype(int), al["canonical_player_id"].astype(int)))
 
 
+@st.cache_data(show_spinner=False)
 def classify_player_archetypes(season_players: pd.DataFrame) -> pd.DataFrame:
     """Classify 293-game players into Handler and Screener archetypes."""
     df = season_players.copy()
@@ -61,6 +63,7 @@ def classify_player_archetypes(season_players: pd.DataFrame) -> pd.DataFrame:
     return df[["canonical_player_id", "player_name", "team_name", "handler_archetype", "screener_archetype"]]
 
 
+@st.cache_data(show_spinner=False)
 def prepare_duo_synergy_tables(
     df_delayed: pd.DataFrame,
     season_players: pd.DataFrame,
@@ -111,6 +114,7 @@ def prepare_duo_synergy_tables(
     return mat, duos
 
 
+@st.cache_data(show_spinner=False)
 def prepare_defensive_scouting(
     df_delayed: pd.DataFrame,
     df_screens: pd.DataFrame,

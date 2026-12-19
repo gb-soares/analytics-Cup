@@ -30,7 +30,7 @@ st.set_page_config(
 )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def load_core_datasets() -> dict:
     micro = PROCESSED_DIR / "micro"
     data = {

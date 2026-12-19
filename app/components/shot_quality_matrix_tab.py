@@ -23,6 +23,7 @@ MACRO_ZONES = [
 ]
 
 
+@st.cache_data(show_spinner=False)
 def prepare_micro_matrix_data(
     df_delayed: pd.DataFrame,
     rosters: pd.DataFrame,
@@ -68,6 +69,7 @@ def prepare_micro_matrix_data(
     return grp
 
 
+@st.cache_data(show_spinner=False)
 def prepare_macro_matrix_data(
     season_df: pd.DataFrame,
     entity: str,
