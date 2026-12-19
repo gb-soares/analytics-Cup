@@ -436,47 +436,69 @@ def evaluate_against_dynamic_events(
     picks: pd.DataFrame,
     off_ball: pd.DataFrame,
     handoffs: pd.DataFrame,
-    frame_tol: int = 50,  # +/- 2.0 seconds
+    frame_tol: int = 50,  # +/- 2.0 seconds (relaxed)
+    strict_frame_tol: int = 25,  # +/- 1.0 second (strict exact pair)
 ) -> dict[str, Any]:
-    """Compare 25fps kinematic detections against SkillCorner Dynamic Events ground truth."""
+    """Compare 25fps kinematic detections against SkillCorner Dynamic Events ground truth.
+
+    Reports both:
+    - Relaxed matching (``+/- 2.0s``, exact pair preferred or same-chance ``screener | beneficiary``).
+    - Strict matching (``+/- 1.0s``, exact ``(screenerId, beneficiaryId)`` pair only).
+    """
     results: dict[str, Any] = {}
 
     def _match_family(det_sub: pd.DataFrame, gt_df: pd.DataFrame, s_col: str, b_col: str) -> dict[str, Any]:
-        # Restrict GT to frontcourt chances present in tracking
         gt_valid = gt_df[gt_df["gameId"].isin(det_sub["gameId"].unique())].copy()
         if gt_valid.empty or det_sub.empty:
-            return {"gt_count": len(gt_valid), "det_count": len(det_sub), "tp": 0, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+            empty_s = {"matched_gt": 0, "matched_det": 0, "precision": 0.0, "recall": 0.0, "f1": 0.0, "frame_tol": strict_frame_tol}
+            return {"gt_count": len(gt_valid), "det_count": len(det_sub), "matched_gt": 0, "matched_det": 0, "precision": 0.0, "recall": 0.0, "f1": 0.0, "strict_1s": empty_s}
 
         det_by_game = {gid: g for gid, g in det_sub.groupby("gameId")}
         matched_det_indices: set[int] = set()
         gt_matched = 0
+        strict_det_indices: set[int] = set()
+        strict_gt_matched = 0
         cov_pairs: list[tuple[str, str]] = []
 
-        for _, g_row in gt_valid.iterrows():
-            gid = int(g_row["gameId"])
+        for g_row in gt_valid.itertuples(index=False):
+            gid = int(g_row.gameId)
             d_game = det_by_game.get(gid)
             if d_game is None:
                 continue
-            fr = int(g_row["frame"])
-            s_id = int(g_row[s_col])
-            b_id = int(g_row[b_col])
+            fr = int(g_row.frame)
+            s_id = int(getattr(g_row, s_col))
+            b_id = int(getattr(g_row, b_col))
+            cid = g_row.chanceId
+            f_diff = d_game["frame"].sub(fr).abs()
+
+            # Strict: exact (screenerId, beneficiaryId) within +/- 1.0s
+            strict_cand = d_game[
+                (f_diff <= strict_frame_tol)
+                & (d_game["screenerId"] == s_id)
+                & (d_game["beneficiaryId"] == b_id)
+            ]
+            if not strict_cand.empty:
+                s_best_idx = int(strict_cand["frame"].sub(fr).abs().idxmin())
+                strict_gt_matched += 1
+                strict_det_indices.add(s_best_idx)
+
+            # Relaxed: exact pair within +/- 2.0s, fallback to same-chance screener OR beneficiary
             cand = d_game[
-                (d_game["frame"].sub(fr).abs() <= frame_tol)
+                (f_diff <= frame_tol)
                 & (d_game["screenerId"] == s_id)
                 & (d_game["beneficiaryId"] == b_id)
             ]
             if cand.empty:
-                # Relax to same chance & beneficiary or screener within frame_tol
                 cand = d_game[
-                    (d_game["chanceId"] == g_row["chanceId"])
-                    & (d_game["frame"].sub(fr).abs() <= frame_tol)
+                    (d_game["chanceId"] == cid)
+                    & (f_diff <= frame_tol)
                     & ((d_game["screenerId"] == s_id) | (d_game["beneficiaryId"] == b_id))
                 ]
             if not cand.empty:
                 best_idx = int(cand["frame"].sub(fr).abs().idxmin())
                 gt_matched += 1
                 matched_det_indices.add(best_idx)
-                gt_cov = str(g_row.get("scrDefType", g_row.get("screenerDefType", "")))
+                gt_cov = str(getattr(g_row, "scrDefType", getattr(g_row, "screenerDefType", "")))
                 det_cov = str(det_sub.loc[best_idx, "coverage"])
                 cov_pairs.append((gt_cov, det_cov))
 
@@ -484,6 +506,11 @@ def evaluate_against_dynamic_events(
         prec = len(matched_det_indices) / max(len(det_sub), 1)
         rec = tp / max(len(gt_valid), 1)
         f1 = 2 * prec * rec / max(prec + rec, 1e-9)
+
+        s_prec = len(strict_det_indices) / max(len(det_sub), 1)
+        s_rec = strict_gt_matched / max(len(gt_valid), 1)
+        s_f1 = 2 * s_prec * s_rec / max(s_prec + s_rec, 1e-9)
+
         return {
             "gt_count": int(len(gt_valid)),
             "det_count": int(len(det_sub)),
@@ -492,6 +519,14 @@ def evaluate_against_dynamic_events(
             "precision": round(prec, 4),
             "recall": round(rec, 4),
             "f1": round(f1, 4),
+            "strict_1s": {
+                "frame_tol": int(strict_frame_tol),
+                "matched_gt": int(strict_gt_matched),
+                "matched_det": int(len(strict_det_indices)),
+                "precision": round(s_prec, 4),
+                "recall": round(s_rec, 4),
+                "f1": round(s_f1, 4),
+            },
             "coverage_sample": pd.DataFrame(cov_pairs, columns=["gt_scr_cov", "det_cov"]).value_counts().head(12).to_dict() if cov_pairs else {},
         }
 
@@ -510,6 +545,26 @@ def evaluate_against_dynamic_events(
         df_det[df_det["screen_family"] == "off_ball"], off_ball, "screenerId", "cutterId"
     )
     return results
+
+
+def evaluate_saved_detections() -> dict[str, Any]:
+    """Re-evaluate saved 25 fps detections against SkillCorner Dynamic Events without re-running detection."""
+    micro_dir = PROCESSED_DIR / "micro"
+    df_all = pd.read_parquet(micro_dir / "detected_screens_25fps.parquet")
+    picks = pd.read_parquet(micro_dir / "picks.parquet")
+    off_ball = pd.read_parquet(micro_dir / "off_ball_screens.parquet")
+    handoffs = pd.read_parquet(micro_dir / "handoffs.parquet")
+    eval_report = evaluate_against_dynamic_events(df_all, picks, off_ball, handoffs)
+    for fam in ("on_ball", "off_ball"):
+        if "coverage_sample" in eval_report[fam]:
+            eval_report[fam]["coverage_sample"] = {
+                f"{k[0]} -> {k[1]}": int(v) for k, v in eval_report[fam]["coverage_sample"].items()
+            }
+    with open(micro_dir / "screen_detector_eval.json", "w", encoding="utf-8") as fh:
+        json.dump(eval_report, fh, indent=2)
+    print("[Module 2] Evaluation vs SkillCorner Dynamic Events (relaxed +/-2s + strict +/-1s):")
+    print(json.dumps(eval_report, indent=2))
+    return eval_report
 
 
 def run_all_games() -> tuple[pd.DataFrame, dict[str, Any]]:

@@ -1,4 +1,4 @@
-"""Module 5: Unified Streamlit Suite for Liga ACB Screen & Shot Quality Study."""
+"""Unified 3-Tab English Streamlit Suite for Liga ACB 2025–2026 Screen & Shot Quality Study."""
 
 from __future__ import annotations
 
@@ -14,17 +14,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.components.correlation_scatter import render_correlation_scatter
-from app.components.delayed_advantage_tab import render_delayed_advantage_tab
 from app.components.duo_synergy_scouting_tab import render_duo_synergy_scouting_tab
 from app.components.shot_quality_matrix_tab import render_shot_quality_matrix_tab
-from app.components.shot_screen_explorer import render_shot_screen_explorer
-from app.components.tactical_synthesis_tab import render_tactical_synthesis_tab
-from app.components.tracking_player_2d import render_tracking_player_2d
+from app.components.study_findings_tab import render_study_findings_tab
+from app.components.tactical_simulator_tab import render_tactical_simulator_tab
 from src.config import MODELS_DIR, PROCESSED_DIR
 from src.delayed_advantage import build_delayed_advantage_dataset
 
 st.set_page_config(
-    page_title="Liga ACB — Impact Tactique des Écrans sur la Qualité de Tir",
+    page_title="Liga ACB 2025–2026 — How Screens Shape Shot Quality",
     page_icon="🏀",
     layout="wide",
 )
@@ -45,110 +43,115 @@ def load_core_datasets() -> dict:
     if delayed_path.exists():
         data["shots_delayed"] = pd.read_parquet(delayed_path)
     else:
-        data["shots_delayed"] = build_delayed_advantage_dataset(df_shots=data["shots"], df_screens=data["screens"], save=True)
-    xp_metrics_path = MODELS_DIR / "xp_metrics.json"
-    causal_path = MODELS_DIR / "causal_delta_xp_report.json"
-    data["xp_metrics"] = json.loads(xp_metrics_path.read_text(encoding="utf-8")) if xp_metrics_path.exists() else {}
-    data["causal_report"] = json.loads(causal_path.read_text(encoding="utf-8")) if causal_path.exists() else {}
+        data["shots_delayed"] = build_delayed_advantage_dataset(
+            df_shots=data["shots"], df_screens=data["screens"], save=False
+        )
+
+    def _read_json(path: Path) -> dict:
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    data["xp_metrics"] = _read_json(MODELS_DIR / "xp_metrics.json")
+    data["causal_report"] = _read_json(MODELS_DIR / "causal_delta_xp_report.json")
+    data["detector_eval"] = _read_json(micro / "screen_detector_eval.json")
+    data["sim_validation"] = _read_json(MODELS_DIR / "simulator_validation.json")
     return data
 
 
 def main() -> None:
-    st.title("🏀 Liga ACB 2025-2026 : Comment un écran influence la qualité d'un tir")
+    st.title("🏀 Liga ACB 2025–2026: How Screens Shape Shot Quality")
     st.markdown(
-        "Étude tactique basée sur les données **SkillCorner** (293 matchs saison + 10 matchs tracking optique à **25 fps**). "
-        "Toutes les géométries sont calibrées sur un terrain **FIBA (28 m × 15 m)**."
+        "**PySport Analytics Cup 2.0 (Shot Quality)** — SkillCorner data: "
+        "**18 teams** (31–34 games/team in season aggregates) + **10 full games at 25 fps** calibrated to a **FIBA court (28 m × 15 m)**."
     )
 
     data = load_core_datasets()
     xp_m = data["xp_metrics"]
     c_rep = data["causal_report"]
 
-    # High-level study banner
     with st.sidebar:
-        st.header("Synthèse des modèles")
+        st.header("Model & Study Snapshot")
         if xp_m:
-            st.markdown("**Modèle xP (sans identité tireur)**")
-            st.write(f"- AUC OOF (5-fold match) : `{xp_m.get('oof_roc_auc', '—')}`")
-            st.write(f"- Brier Score calibré : `{xp_m.get('oof_brier_calibrated', '—')}`")
-            st.write(f"- Corrélation vs SkillCorner SQ : `{xp_m.get('corr_with_skillcorner_shotQuality', '—')}`")
+            base_m = xp_m.get("baseline_dist_3pt", {})
+            st.markdown("**Pure Spatial `xP` (17 features)**")
+            st.write(f"- OOF AUC: `{xp_m.get('oof_roc_auc', '—')}` *(vs. baseline `{base_m.get('roc_auc', '—')}`)*")
+            st.write(f"- OOF Brier: `{xp_m.get('oof_brier', '—')}` *(vs. baseline `{base_m.get('brier', '—')}`)*")
+            st.write(f"- `r` vs. SkillCorner SQ: `{xp_m.get('corr_with_skillcorner_shotQuality', '—')}`")
+            st.caption("No shooter IDs · No mediators · No isotonic distortion")
         if c_rep:
             st.markdown("---")
-            st.markdown("**Inférence comparative (ΔxP)**")
-            st.write(f"- Tirs avec écran : `{c_rep.get('n_screened_shots', '—')}` | Contrôles : `{c_rep.get('n_control_shots', '—')}`")
-            st.write(f"- ΔxP global : `{c_rep.get('overall_mean_delta_xp', 0):+.4f}` pts/tir")
-            st.write(f"  - Création spatiale : `{c_rep.get('overall_mean_delta_screen_creation', 0):+.4f}`")
-            st.write(f"  - Lecture offensive : `{c_rep.get('overall_mean_delta_offensive_read', 0):+.4f}`")
-            ci = c_rep.get("overall_delta_xp_ci95", [0, 0])
-            st.write(f"- IC 95% bootstrap : `[{ci[0]:+.4f}, {ci[1]:+.4f}]`")
+            st.markdown("**Half-Court Comparative Lift**")
+            st.write(f"- Screened: `{c_rep.get('n_screened_shots', '—')}` | Controls: `{c_rep.get('n_control_shots', '—')}`")
+            ci = c_rep.get("overall_delta_xp_ci95", [0.0, 0.0])
+            st.write(f"- DR-ATT (`xP`): `{c_rep.get('overall_mean_delta_xp', 0):+.4f}` pts/shot")
+            st.write(f"- Cluster 95% CI: `[{ci[0]:+.4f}, {ci[1]:+.4f}]`")
+            pps_t = c_rep.get("overall_actual_pps_screen_fga", 0.0)
+            pps_c = c_rep.get("overall_actual_pps_ctrl_fga", 0.0)
+            st.write(f"- Actual FIBA PPS: `{pps_t:.3f}` vs. `{pps_c:.3f}`")
+            gt_xp = c_rep.get("half_court_official_gt", {}).get("xp", {})
+            if gt_xp:
+                st.write(f"- Official SC GT DR-ATT: `{gt_xp.get('dr_att', 0):+.4f}`")
+        st.markdown("---")
+        st.caption("Open-source library: `screen_xp` · MIT License")
 
-    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
-        "🎯 1. Explorateur Tirs & Écrans (FIBA)",
-        "🎬 2. Visualiseur Séquences 25 fps",
-        "📈 3. Corrélations 2D (Joueurs & Équipes)",
-        "🔁 4. Traceur d'Avantage Différé",
-        "🧭 5. Matrice Shot Quality vs Shot Making",
-        "🤝 6. Synergie Duos & Scouting Défensif",
-        "💡 7. Synthèse & Insights Tactiques",
+    tab1, tab2, tab3 = st.tabs([
+        "📊 1. Study Findings: Screens & Delayed Advantage",
+        "🎯 2. What-If Simulator & 25 fps Film Room",
+        "🧭 3. Scouting: Shot Quality, Shot Making & Synergies",
     ])
 
     with tab1:
-        render_shot_screen_explorer(
-            df_shots=data["shots"],
-            df_screens=data["screens"],
-            rosters=data["rosters"],
-            matches=data["matches"],
+        render_study_findings_tab(
+            df_delayed=data["shots_delayed"],
+            xp_metrics=xp_m,
+            causal_report=c_rep,
+            detector_eval=data["detector_eval"],
         )
 
     with tab2:
-        render_tracking_player_2d(
-            df_shots=data["shots"],
+        render_tactical_simulator_tab(
+            df_delayed=data["shots_delayed"],
             df_screens=data["screens"],
             rosters=data["rosters"],
             matches=data["matches"],
+            sim_validation=data["sim_validation"],
         )
 
     with tab3:
-        render_correlation_scatter(
-            season_players=data["season_players"],
-            season_teams=data["season_teams"],
-            df_shots=data["shots"],
-            df_screens=data["screens"],
-            rosters=data["rosters"],
-            matches=data["matches"],
+        sub_view = st.radio(
+            "Scouting view",
+            [
+                "Shot Quality vs. Shot Making Matrix (PPS scale)",
+                "Duo Synergy & Defensive Coverage Scouting (EB-shrunk)",
+                "2D Descriptive Correlation Explorer",
+            ],
+            horizontal=True,
+            key="tab3_subview",
         )
-
-    with tab4:
-        render_delayed_advantage_tab(df_delayed=data["shots_delayed"])
-
-    with tab5:
-        render_shot_quality_matrix_tab(
-            df_delayed=data["shots_delayed"],
-            season_players=data["season_players"],
-            season_teams=data["season_teams"],
-            rosters=data["rosters"],
-            matches=data["matches"],
-        )
-
-    with tab6:
-        render_duo_synergy_scouting_tab(
-            df_delayed=data["shots_delayed"],
-            df_screens=data["screens"],
-            season_players=data["season_players"],
-            rosters=data["rosters"],
-            matches=data["matches"],
-        )
-
-    with tab7:
-        render_tactical_synthesis_tab(
-            df_delayed=data["shots_delayed"],
-            df_screens=data["screens"],
-            season_players=data["season_players"],
-            season_teams=data["season_teams"],
-            rosters=data["rosters"],
-            matches=data["matches"],
-            causal_report=c_rep,
-        )
+        if sub_view.startswith("Shot Quality"):
+            render_shot_quality_matrix_tab(
+                df_delayed=data["shots_delayed"],
+                season_players=data["season_players"],
+                season_teams=data["season_teams"],
+                rosters=data["rosters"],
+                matches=data["matches"],
+            )
+        elif sub_view.startswith("Duo Synergy"):
+            render_duo_synergy_scouting_tab(
+                df_delayed=data["shots_delayed"],
+                df_screens=data["screens"],
+                season_players=data["season_players"],
+                rosters=data["rosters"],
+                matches=data["matches"],
+            )
+        else:
+            render_correlation_scatter(
+                season_players=data["season_players"],
+                season_teams=data["season_teams"],
+                df_shots=data["shots_delayed"],
+                df_screens=data["screens"],
+                rosters=data["rosters"],
+                matches=data["matches"],
+            )
 
 
 if __name__ == "__main__":

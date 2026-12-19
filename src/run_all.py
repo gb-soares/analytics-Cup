@@ -8,40 +8,52 @@ import time
 from src.causal_delta_xp import run_causal_matching_and_decomposition
 from src.data_pipeline import main as run_data_pipeline
 from src.delayed_advantage import build_delayed_advantage_dataset
-from src.screen_detector import run_all_games as run_screen_detector
+from src.screen_detector import evaluate_saved_detections, run_all_games as run_screen_detector
+from src.tactical_decision import validate_simulator_on_real_possessions
 from src.xp_model import train_xp_model
 
 
-def run_all(overwrite_tracking: bool = False) -> None:
-    """Execute all 5 pipeline stages sequentially."""
+def run_all(overwrite_tracking: bool = False, skip_data_pipeline: bool = False) -> None:
+    """Execute pipeline stages sequentially (optionally starting from cached processed data)."""
     t_total = time.perf_counter()
 
-    steps = [
-        ("1/5 Data pipeline (Macro, Micro & 25fps tracking)", lambda: run_data_pipeline(overwrite_tracking=overwrite_tracking)),
-        ("2/5 25fps screen detection", run_screen_detector),
-        ("3/5 Shooter-identity-free xP model", train_xp_model),
-        ("4/5 Causal matching & delta-xP decomposition", run_causal_matching_and_decomposition),
-        ("5/5 Delayed advantage pass-chain dataset", lambda: build_delayed_advantage_dataset(save=True)),
-    ]
+    steps: list[tuple[str, object]] = []
+    if not skip_data_pipeline:
+        steps.append(("1/6 Data pipeline (Macro, Micro & 25 fps tracking)", lambda: run_data_pipeline(overwrite_tracking=overwrite_tracking)))
+        steps.append(("2/6 25 fps screen detection & evaluation", run_screen_detector))
+    else:
+        steps.append(("2/6 Re-evaluate saved 25 fps screen detections (relaxed + strict)", evaluate_saved_detections))
+
+    steps.extend([
+        ("3/6 Pure spatial xP ensemble (mediator-free, baseline-benchmarked)", train_xp_model),
+        ("4/6 Half-court comparative inference (DR-ATT, OLS-FE, k-NN, GT robustness)", run_causal_matching_and_decomposition),
+        ("5/6 Delayed advantage pass-chain dataset (unified 6.0 s window)", lambda: build_delayed_advantage_dataset(save=True)),
+        ("6/6 What-If simulator real-possession backtest validation", lambda: validate_simulator_on_real_possessions(save=True)),
+    ])
 
     for label, fn in steps:
         print(f"\n=== [{label}] ===")
         t0 = time.perf_counter()
-        fn()
+        fn()  # type: ignore[operator]
         print(f"=== Completed {label} in {time.perf_counter() - t0:.1f}s ===")
 
-    print(f"\nAll 5 pipeline stages completed in {time.perf_counter() - t_total:.1f}s.")
+    print(f"\nPipeline completed in {time.perf_counter() - t_total:.1f}s.")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the complete Liga ACB screen & shot-quality pipeline.")
+    parser = argparse.ArgumentParser(description="Run the Liga ACB screen & shot-quality pipeline.")
     parser.add_argument(
         "--overwrite-tracking",
         action="store_true",
-        help="Recompute 25fps tracking parquet caches even if they already exist.",
+        help="Recompute 25 fps tracking parquet caches even if they already exist.",
+    )
+    parser.add_argument(
+        "--from-processed",
+        action="store_true",
+        help="Skip raw data parsing and run stages 2-6 from existing data/processed/.",
     )
     args = parser.parse_args()
-    run_all(overwrite_tracking=args.overwrite_tracking)
+    run_all(overwrite_tracking=args.overwrite_tracking, skip_data_pipeline=args.from_processed)
 
 
 if __name__ == "__main__":

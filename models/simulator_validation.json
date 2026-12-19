@@ -1,0 +1,11 @@
+{
+  "n_evaluated": 250,
+  "corr_sim_vs_actual_xp": -0.0069,
+  "actual_pass_rate_when_sim_says_pass": 0.6,
+  "actual_pass_rate_when_sim_says_shoot": 0.4786,
+  "pass_prediction_roc_auc": 0.6054,
+  "decision_alignment_rate": 0.556,
+  "mean_actual_xp_aligned": 1.0011,
+  "mean_actual_xp_unaligned": 1.0153,
+  "note": "Backtest checks screen-frame heuristic score against realized post-screen action; descriptive diagnostic only."
+}
