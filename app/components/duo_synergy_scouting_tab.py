@@ -8,6 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from app.theme import BORDER_SUBTLE, ORANGE, RED, SLATE, apply_editorial_plotly_layout
 from src.config import ALIASES_CSV
 
 HANDLER_SCORER = "Scoring Guard"
@@ -181,37 +182,56 @@ def render_duo_synergy_scouting_tab(
     """Render Duo Synergy & Defensive Scouting UI with EB shrinkage and sample-size guards."""
     st.subheader("Duo Synergy (Handler × Screener) & Defensive Scouting")
     st.caption(
-        "Combines season-level player archetypes (18 teams, 31–34 games/team) with half-court 25 fps `ΔxP`. "
+        "Combines season-level player archetypes with half-court 25 fps `ΔxP`. "
         "Nominative duos and `Coverage × FIBA Zone` cells are ranked by **Empirical Bayes shrunk `ΔxP` (`k = 15`)** "
         "to suppress small-sample noise."
     )
 
-    st.markdown("#### 1. Archetype Matrix & Top Duos (EB-Shrunk)")
+    st.markdown("#### 1. Archetype Matrix & Top Duos (Small-Sample Adjusted)")
     mat, duos = prepare_duo_synergy_tables(df_delayed, season_players, rosters, eb_prior_k=15.0)
 
     c1, c2 = st.columns([1.0, 1.3])
     with c1:
         piv = mat.pivot(index="handler_archetype", columns="screener_archetype", values="mean_delta_xp").fillna(0.0)
         piv_n = mat.pivot(index="handler_archetype", columns="screener_archetype", values="n_shots").fillna(0).astype(int)
-        text_grid = [
-            [f"{piv.iloc[i, j]:+.3f}<br>(N={piv_n.iloc[i, j]})" for j in range(piv.shape[1])]
-            for i in range(piv.shape[0])
-        ]
+        z_vals = piv.to_numpy(dtype=float)
+        z_lo = float(np.nanmin(z_vals))
+        z_hi = float(np.nanmax(z_vals))
+        if z_hi - z_lo < 1e-6:
+            z_lo, z_hi = z_lo - 0.005, z_hi + 0.005
+        z_mid_dyn = 0.5 * (z_lo + z_hi)
+
         fig_hm = go.Figure(data=go.Heatmap(
-            z=piv.values,
+            z=z_vals,
             x=piv.columns.tolist(),
             y=piv.index.tolist(),
-            colorscale="RdYlGn",
-            zmid=0.0,
-            text=text_grid,
-            texttemplate="%{text}",
+            colorscale=[[0.0, "#FFF7ED"], [0.35, "#FED7AA"], [0.70, "#F97316"], [1.0, "#9A3412"]],
+            zmin=z_lo,
+            zmax=z_hi,
+            xgap=4,
+            ygap=4,
             hovertemplate="Handler: %{y}<br>Screener: %{x}<br>Mean ΔxP: %{z:+.4f}<extra></extra>",
+            colorbar=dict(title="ΔxP", tickformat="+.3f", thickness=14),
         ))
-        fig_hm.update_layout(
+        hm_annotations = []
+        for i, y_lbl in enumerate(piv.index.tolist()):
+            for j, x_lbl in enumerate(piv.columns.tolist()):
+                val = float(z_vals[i, j])
+                n_ij = int(piv_n.iloc[i, j])
+                txt_col = "#FFFFFF" if val >= z_mid_dyn else "#0F172A"
+                hm_annotations.append(dict(
+                    x=x_lbl,
+                    y=y_lbl,
+                    text=f"<b>{val:+.3f}</b><br>(N={n_ij})",
+                    showarrow=False,
+                    font=dict(color=txt_col, size=12, family="Inter, sans-serif"),
+                ))
+        apply_editorial_plotly_layout(
+            fig_hm,
             title="Half-Court Mean ΔxP by Archetype Pair",
-            template="plotly_dark",
             height=360,
-            margin=dict(l=20, r=20, t=45, b=30),
+            annotations=hm_annotations,
+            margin=dict(l=20, r=20, t=50, b=30),
         )
         st.plotly_chart(fig_hm, width="stretch")
 
@@ -252,7 +272,7 @@ def render_duo_synergy_scouting_tab(
             )
 
     st.markdown("---")
-    st.markdown("#### 2. Defensive Coverage Scouting (`defTeamId`)")
+    st.markdown("#### 2. Defensive Coverage Scouting")
     t_map: dict[int, str] = {}
     for m in matches.itertuples(index=False):
         t_map[int(m.home_team["id"])] = str(m.home_team["name"])
@@ -275,35 +295,59 @@ def render_duo_synergy_scouting_tab(
 
     s1, s2 = st.columns(2)
     with s1:
-        fig_cov = go.Figure()
-        fig_cov.add_trace(go.Bar(
-            name="% of screens defended",
-            x=cov_prof["coverage"],
-            y=cov_prof["pct_screens"],
-            marker_color="#38bdf8",
-            text=[f"{v:.1f}%" for v in cov_prof["pct_screens"]],
-            textposition="outside",
-            yaxis="y",
+        cov_sorted = cov_prof.sort_values("pct_screens", ascending=False).reset_index(drop=True)
+
+        inside_labels = [
+            f"<b>ΔxP<br>{d:+.3f}</b>" if pct >= 6.0 else ""
+            for pct, d in zip(cov_sorted["pct_screens"], cov_sorted["eb_delta_xp_conceded"])
+        ]
+        max_pct = max(10.0, float(cov_sorted["pct_screens"].max()) * 1.24) if not cov_sorted.empty else 40.0
+
+        fig_cov = go.Figure(data=go.Bar(
+            x=cov_sorted["coverage"],
+            y=cov_sorted["pct_screens"],
+            marker_color=SLATE,
+            marker_line_width=0,
+            text=inside_labels,
+            textposition="inside",
+            insidetextanchor="middle",
+            textfont=dict(color="#FFFFFF", size=11, family="Inter, sans-serif"),
+            customdata=np.stack([
+                cov_sorted["n_screens"].astype(int),
+                cov_sorted["n_shots"].astype(int),
+                cov_sorted["eb_delta_xp_conceded"].to_numpy(dtype=float),
+            ], axis=1),
+            hovertemplate=(
+                "<b>%{x}</b><br>"
+                "Frequency: %{y:.1f}% (%{customdata[0]} screens)<br>"
+                "Shots faced: %{customdata[1]}<br>"
+                "EB ΔxP conceded: %{customdata[2]:+.4f} pts/shot<extra></extra>"
+            ),
+            showlegend=False,
         ))
-        fig_cov.add_trace(go.Scatter(
-            name="EB-shrunk ΔxP conceded",
-            x=cov_prof["coverage"],
-            y=cov_prof["eb_delta_xp_conceded"],
-            mode="lines+markers+text",
-            marker=dict(color="#ef4444", size=10),
-            line=dict(color="#ef4444", width=2),
-            text=[f"{v:+.3f}" for v in cov_prof["eb_delta_xp_conceded"]],
-            textposition="top center",
-            yaxis="y2",
-        ))
-        fig_cov.update_layout(
+        top_annotations = []
+        for cov_lbl, pct, d in zip(cov_sorted["coverage"], cov_sorted["pct_screens"], cov_sorted["eb_delta_xp_conceded"]):
+            if pct >= 6.0:
+                lbl_txt = f"<b>{pct:.1f}%</b>"
+                y_shift = 10
+            else:
+                lbl_txt = f"<b>{pct:.1f}%</b><br><span style='font-size:10px;color:#475569;'>ΔxP {d:+.3f}</span>"
+                y_shift = 18
+            top_annotations.append(dict(
+                x=cov_lbl,
+                y=float(pct),
+                text=lbl_txt,
+                showarrow=False,
+                yshift=y_shift,
+                font=dict(color="#0F172A", size=11, family="Inter, sans-serif"),
+            ))
+        apply_editorial_plotly_layout(
+            fig_cov,
             title=f"Coverage Profile — {t_map.get(sel_def_tid, str(sel_def_tid))}",
-            template="plotly_dark",
             height=400,
-            yaxis=dict(title="Share of screens (%)", side="left"),
-            yaxis2=dict(title="EB ΔxP conceded (pts/shot)", side="right", overlaying="y", zeroline=True),
-            legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center"),
-            margin=dict(l=20, r=20, t=50, b=60),
+            yaxis=dict(title="Share of screens (%)", side="left", gridcolor=BORDER_SUBTLE, range=[0, max_pct]),
+            annotations=top_annotations,
+            margin=dict(l=20, r=20, t=54, b=40),
         )
         st.plotly_chart(fig_cov, width="stretch")
 
@@ -314,13 +358,18 @@ def render_duo_synergy_scouting_tab(
             piv_z = zone_cov_filt.pivot(index="screen_coverage", columns="fiba_zone", values="eb_delta_xp_conceded")
             fig_z = px.imshow(
                 piv_z,
-                color_continuous_scale="RdYlGn_r",
+                color_continuous_scale=[[0.0, "#CCFBF1"], [0.5, "#FFFBF5"], [1.0, RED]],
                 color_continuous_midpoint=0.0,
                 text_auto=".3f",
                 aspect="auto",
                 title=f"EB ΔxP Conceded (N ≥ {min_zone_n}, red = vulnerable)",
             )
-            fig_z.update_layout(template="plotly_dark", height=400, margin=dict(l=20, r=20, t=50, b=40))
+            apply_editorial_plotly_layout(
+                fig_z,
+                title=f"EB ΔxP Conceded (N ≥ {min_zone_n}, red = vulnerable)",
+                height=400,
+                margin=dict(l=20, r=20, t=54, b=40),
+            )
             st.plotly_chart(fig_z, width="stretch")
             low_cells = int((zone_cov_filt["n_shots"] < 30).sum())
             if low_cells > 0:

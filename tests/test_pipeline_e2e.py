@@ -214,9 +214,9 @@ def test_viz_components_and_3tab_streamlit_apptest() -> None:
     assert not at.exception, f"Streamlit AppTest failed on initial load: {at.exception}"
     tab_labels = {t.label for t in at.tabs}
     expected_top_tabs = {
-        "📊 1. Study Findings: Screens & Delayed Advantage",
-        "🎯 2. What-If Simulator & 25 fps Film Room",
-        "🧭 3. Scouting: Shot Quality, Shot Making & Synergies",
+        "Overview & Study Findings",
+        "What-If Simulator & 25 fps Film Room",
+        "Scouting & Synergies",
     }
     assert expected_top_tabs.issubset(tab_labels)
 

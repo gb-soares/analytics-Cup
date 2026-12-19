@@ -11,6 +11,19 @@ from mplbasketball import Court
 
 from app.components.shot_screen_explorer import render_shot_screen_explorer
 from app.components.tracking_player_2d import render_tracking_player_2d
+from app.theme import (
+    AMBER,
+    BG_CARD,
+    BORDER,
+    INK,
+    INK_SECONDARY,
+    ORANGE,
+    RED,
+    SLATE,
+    draw_editorial_fiba_court,
+    render_kpi_card,
+    render_takeaway_banner,
+)
 from src.tactical_decision import (
     DEFENSE_TYPES,
     DEF_ROLES,
@@ -31,7 +44,7 @@ def _plot_tactical_decision_court(
     screen_type: str,
     defense_type: str,
 ) -> plt.Figure:
-    """Plot FIBA half-court with 5 attackers, 5 defenders, xP per option, and What-If path."""
+    """Plot light editorial FIBA half-court with 5 attackers, 5 defenders, xP, and What-If path."""
     best_role = summary["best_role"]
     action_type = summary["best_action_type"]
     relay_role = summary.get("best_relay")
@@ -39,51 +52,70 @@ def _plot_tactical_decision_court(
 
     court = Court(court_type="fiba", origin="center", units="m")
     fig, ax = plt.subplots(figsize=(8.8, 6.0), dpi=130)
-    fig.patch.set_facecolor("#0f172a")
-    court.draw(ax=ax, orientation="hl", court_color="#1e293b", paint_color="#283548", line_color="#cbd5e1", line_width=0.06)
+    fig.patch.set_facecolor(BG_CARD)
+    ax.set_facecolor(BG_CARD)
+    draw_editorial_fiba_court(ax, court)
     ax.set_xlim(-14.6, 0.8)
     ax.set_ylim(-8.1, 8.1)
-    ax.set_title(f"What-If: {screen_type} vs. {defense_type} — Top-ranked: {summary['best_option']}", color="#f8fafc", fontsize=10.5, fontweight="bold", pad=8)
+    ax.set_title(
+        f"What-If: {screen_type} vs. {defense_type} — Top-ranked: {summary['best_option']}",
+        color=INK, fontsize=10.5, fontweight="bold", pad=8, family="serif",
+    )
 
     px, py = off_players["Ball Handler"]
     sx, sy = off_players["Screener"]
-    ax.plot([px, sx], [py, sy], color="#fbbf24", linestyle="--", linewidth=1.6, alpha=0.8, zorder=3)
+    ax.plot([px, sx], [py, sy], color=AMBER, linestyle="--", linewidth=1.8, alpha=0.85, zorder=3)
 
     if action_type == "2p" and relay_role:
         rx, ry = off_players[relay_role]
         tx, ty = off_players[best_role]
-        ax.annotate("", xy=(rx, ry), xytext=(px, py), arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
-        ax.annotate("", xy=(tx, ty), xytext=(rx, ry), arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
+        ax.annotate("", xy=(rx, ry), xytext=(px, py), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
+        ax.annotate("", xy=(tx, ty), xytext=(rx, ry), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
     elif action_type == "drive":
         tx, ty = off_players[best_role]
         ex, ey = end_xy
-        ax.annotate("", xy=(tx, ty), xytext=(px, py), arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
-        ax.annotate("", xy=(ex, ey), xytext=(tx, ty), arrowprops=dict(arrowstyle="->", color="#f97316", lw=2.4, ls="--", shrinkA=8, shrinkB=6), zorder=4)
+        ax.annotate("", xy=(tx, ty), xytext=(px, py), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=2.4, shrinkA=10, shrinkB=10), zorder=4)
+        ax.annotate("", xy=(ex, ey), xytext=(tx, ty), arrowprops=dict(arrowstyle="->", color=SLATE, lw=2.2, ls="--", shrinkA=8, shrinkB=6), zorder=4)
     elif action_type == "roll":
         ex, ey = end_xy
-        ax.annotate("", xy=(ex, ey), xytext=(px, py), arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.4, shrinkA=10, shrinkB=6), zorder=4)
-        ax.annotate("", xy=(ex, ey), xytext=(sx, sy), arrowprops=dict(arrowstyle="->", color="#f97316", lw=2.0, ls="--", shrinkA=8, shrinkB=6), zorder=4)
+        ax.annotate("", xy=(ex, ey), xytext=(px, py), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=2.4, shrinkA=10, shrinkB=6), zorder=4)
+        ax.annotate("", xy=(ex, ey), xytext=(sx, sy), arrowprops=dict(arrowstyle="->", color=SLATE, lw=2.0, ls="--", shrinkA=8, shrinkB=6), zorder=4)
     elif best_role != "Ball Handler":
         tx, ty = off_players[best_role]
-        ax.annotate("", xy=(tx, ty), xytext=(px, py), arrowprops=dict(arrowstyle="->", color="#22c55e", lw=2.6, shrinkA=10, shrinkB=10), zorder=4)
+        ax.annotate("", xy=(tx, ty), xytext=(px, py), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=2.6, shrinkA=10, shrinkB=10), zorder=4)
 
     for role in OFF_ROLES:
         ox, oy = off_players[role]
         is_best = role == best_role
         xp_val = xp_by_role.get(role, 0.0)
-        ax.scatter([ox], [oy], s=190 if is_best else 135, c="#22c55e" if is_best else "#38bdf8", edgecolors="#f8fafc", linewidths=1.8 if is_best else 1.0, zorder=5)
-        ax.text(ox, oy + 0.42, f"{role}\nxP={xp_val:.2f}", color="#f8fafc", fontsize=8.0, fontweight="bold" if is_best else "normal", ha="center", va="bottom", zorder=6)
+        ax.scatter(
+            [ox], [oy],
+            s=205 if is_best else 140,
+            c=ORANGE if is_best else SLATE,
+            edgecolors="#FFFFFF",
+            linewidths=1.8 if is_best else 1.0,
+            zorder=5,
+        )
+        ax.text(
+            ox, oy + 0.44,
+            f"{role}\nxP={xp_val:.2f}",
+            color=INK,
+            fontsize=8.0,
+            fontweight="bold" if is_best else "normal",
+            ha="center", va="bottom", zorder=6,
+            bbox=dict(boxstyle="round,pad=0.14", facecolor="#FFFFFF", edgecolor="none", alpha=0.72),
+        )
 
     for role in DEF_ROLES:
         dx, dy = def_players[role]
-        ax.scatter([dx], [dy], s=115, c="#f43f5e", marker="X", edgecolors="#0f172a", linewidths=0.6, zorder=5)
+        ax.scatter([dx], [dy], s=110, c=RED, marker="X", edgecolors="#FFFFFF", linewidths=0.7, zorder=5)
 
     handles = [
-        Line2D([0], [0], marker="o", color="w", label="Offense", markerfacecolor="#38bdf8", markersize=8, linestyle="None"),
-        Line2D([0], [0], marker="o", color="w", label="Top What-If option", markerfacecolor="#22c55e", markersize=9, linestyle="None"),
-        Line2D([0], [0], marker="X", color="w", label="Defense", markerfacecolor="#f43f5e", markersize=8, linestyle="None"),
+        Line2D([0], [0], marker="o", color="w", label="Offense", markerfacecolor=SLATE, markersize=8, linestyle="None"),
+        Line2D([0], [0], marker="o", color="w", label="Top What-If option", markerfacecolor=ORANGE, markersize=9, linestyle="None"),
+        Line2D([0], [0], marker="X", color="w", label="Defense", markerfacecolor=RED, markersize=8, linestyle="None"),
     ]
-    ax.legend(handles=handles, loc="upper right", facecolor="#0f172a", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.5)
+    ax.legend(handles=handles, loc="upper right", facecolor=BG_CARD, edgecolor=BORDER, labelcolor=INK_SECONDARY, fontsize=8.5)
     fig.tight_layout()
     return fig
 
@@ -93,24 +125,33 @@ def _render_what_if_simulator(df_delayed: pd.DataFrame, sim_validation: dict | N
     st.subheader("What-If Tactical Spacing Simulator (Heuristic + Spatial xP Model)")
     st.caption(
         "Interactive coaching sandbox combining the trained 17-feature spatial `xP` ensemble, geometric passing-lane "
-        "clearance, transparent defender-rotation heuristics, and Empirical Bayes shrunk `(screen × coverage)` priors. "
-        "**Not a causal oracle** — designed for comparing *what-if* spacing scenarios."
+        "clearance, transparent defender-rotation heuristics, and Empirical Bayes shrunk `(screen × coverage)` priors."
     )
 
-    # Display empirical backtest validation summary if available
+    # Display empirical backtest validation summary with editorial KPI cards
     if sim_validation and sim_validation.get("n_evaluated", 0) >= 10:
+        n_ev = int(sim_validation["n_evaluated"])
+        corr_v = float(sim_validation.get("corr_sim_vs_actual_xp", 0.0))
+        pr_pass = float(sim_validation.get("actual_pass_rate_when_sim_says_pass") or 0.0) * 100.0
+        pr_shoot = float(sim_validation.get("actual_pass_rate_when_sim_says_shoot") or 0.0) * 100.0
+        auc_v = sim_validation.get("pass_prediction_roc_auc")
+        align_v = float(sim_validation.get("decision_alignment_rate") or 0.0) * 100.0
         v1, v2, v3, v4 = st.columns(4)
-        v1.metric("Backtest Possessions", f"{sim_validation['n_evaluated']}", "Half-court @ screen_frame")
-        v2.metric("Sim vs. Actual xP (r)", f"{sim_validation.get('corr_sim_vs_actual_xp', 0):+.3f}")
-        v3.metric(
-            "Pass Rate (Sim: Pass vs. Shoot)",
-            f"{(sim_validation.get('actual_pass_rate_when_sim_says_pass') or 0)*100:.1f}% vs. {(sim_validation.get('actual_pass_rate_when_sim_says_shoot') or 0)*100:.1f}%",
-        )
-        v4.metric(
-            "Pass-vs-Shoot AUC",
-            f"{sim_validation.get('pass_prediction_roc_auc', 0):.3f}" if sim_validation.get("pass_prediction_roc_auc") is not None else "—",
-            f"Align: {(sim_validation.get('decision_alignment_rate') or 0)*100:.1f}%",
-        )
+        with v1:
+            render_kpi_card("Tested Real Possessions", f"{n_ev}", "Half-court at screen moment", 100.0, "Real 25 fps test sample")
+        with v2:
+            render_kpi_card("Predicted vs. Actual xP (r)", f"{corr_v:+.3f}", "Static screen-moment snapshot", max(5.0, abs(corr_v) * 100.0), "Sandbox tool, not a future predictor")
+        with v3:
+            render_kpi_card("Pass Rate When Sim Says Pass", f"{pr_pass:.1f}%", f"vs. {pr_shoot:.1f}% when sim says shoot", pr_pass, "Matches real pass vs. shoot choices")
+        with v4:
+            auc_f = float(auc_v) if auc_v is not None else 0.5
+            render_kpi_card(
+                "Pass vs. Shoot Accuracy (AUC)",
+                f"{auc_f:.3f}" if auc_v is not None else "—",
+                f"Decision match: {align_v:.1f}%",
+                max(5.0, min(100.0, (auc_f - 0.5) / 0.25 * 100.0)),
+                "Directional check on real plays",
+            )
 
     # Row 1: starting geometry source selector (preset or real possession) BEFORE screen/defense widgets
     c_src, c_pick = st.columns([1.2, 2.0])
@@ -241,10 +282,12 @@ def _render_what_if_simulator(df_delayed: pd.DataFrame, sim_validation: dict | N
         sim_params=sim_params,
     )
 
-    st.success(
-        f"**Top-ranked What-If scenario: {summary['best_option']}** — "
-        f"Score `{summary['best_score']:.3f}` | `Spatial xP = {summary['best_xp']:.3f}` pts/shot "
-        f"(EB-shrunk 2-pass prior for {sel_screen} × {sel_defense}: `{summary['delayed_2p_dxp']:+.4f}`, `N = {summary['delayed_2p_n']}`)."
+    render_takeaway_banner(
+        lead=f"Top-ranked What-If scenario: {summary['best_option']}",
+        body=(
+            f"Score {summary['best_score']:.3f} · Spatial xP = {summary['best_xp']:.3f} pts/shot "
+            f"(EB-shrunk 2-pass prior for {sel_screen} × {sel_defense}: {summary['delayed_2p_dxp']:+.4f}, N={summary['delayed_2p_n']})."
+        ),
     )
 
     c_map, c_tbl = st.columns([1.15, 1.0])

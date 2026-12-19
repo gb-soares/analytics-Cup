@@ -22,9 +22,9 @@ from src.config import (
 
 
 def _fiba_court_shapes(oriented_half: bool = False) -> list[dict]:
-    """Build exact FIBA court shapes in meters (origin at court center)."""
+    """Build exact light editorial FIBA court shapes in meters (origin at court center)."""
     shapes: list[dict] = []
-    line_style = dict(color="#cbd5e1", width=2)
+    line_style = dict(color="#94A3B8", width=1.8)
 
     shapes.append(dict(type="rect", x0=-HALF_LENGTH_M, y0=-HALF_WIDTH_M, x1=0.0 if oriented_half else HALF_LENGTH_M, y1=HALF_WIDTH_M, line=line_style))
     shapes.append(dict(type="line", x0=0.0, y0=-HALF_WIDTH_M, x1=0.0, y1=HALF_WIDTH_M, line=line_style))
@@ -34,8 +34,8 @@ def _fiba_court_shapes(oriented_half: bool = False) -> list[dict]:
     for sgn in sides:
         hx = sgn * abs(HOOP_X_M)
         bx = sgn * (HALF_LENGTH_M - 1.20)
-        shapes.append(dict(type="line", x0=bx, y0=-0.90, x1=bx, y1=0.90, line=dict(color="#f8fafc", width=3)))
-        shapes.append(dict(type="circle", x0=hx - 0.23, y0=-0.23, x1=hx + 0.23, y1=0.23, line=dict(color="#f97316", width=2.5)))
+        shapes.append(dict(type="line", x0=bx, y0=-0.90, x1=bx, y1=0.90, line=dict(color="#334155", width=3)))
+        shapes.append(dict(type="circle", x0=hx - 0.23, y0=-0.23, x1=hx + 0.23, y1=0.23, line=dict(color="#EA580C", width=2.5)))
 
         px_in = sgn * abs(PAINT_X_MAX_M)
         px_base = sgn * HALF_LENGTH_M
@@ -45,7 +45,7 @@ def _fiba_court_shapes(oriented_half: bool = False) -> list[dict]:
             y0=-PAINT_Y_HALF_M,
             x1=max(px_base, px_in),
             y1=PAINT_Y_HALF_M,
-            fillcolor="rgba(56, 189, 248, 0.08)",
+            fillcolor="rgba(238, 242, 247, 0.85)",
             line=line_style,
         ))
         shapes.append(dict(type="circle", x0=px_in - 1.8, y0=-1.8, x1=px_in + 1.8, y1=1.8, line=line_style))
@@ -53,7 +53,7 @@ def _fiba_court_shapes(oriented_half: bool = False) -> list[dict]:
         theta_ra = np.linspace(-np.pi / 2, np.pi / 2, 30) if sgn < 0 else np.linspace(np.pi / 2, 3 * np.pi / 2, 30)
         ra_x = hx + RA_RADIUS_M * np.cos(theta_ra)
         ra_y = RA_RADIUS_M * np.sin(theta_ra)
-        shapes.append(dict(type="path", path="M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in zip(ra_x, ra_y)), line=dict(color="#f59e0b", width=1.8)))
+        shapes.append(dict(type="path", path="M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in zip(ra_x, ra_y)), line=dict(color="#EA580C", width=1.6)))
 
         break_x = sgn * abs(THREE_PT_ARC_BREAK_X_M)
         shapes.append(dict(type="line", x0=px_base, y0=THREE_PT_CORNER_Y_M, x1=break_x, y1=THREE_PT_CORNER_Y_M, line=line_style))
@@ -190,7 +190,7 @@ def _build_25fps_animation(
                 xp_txt = f"xP={float(xp_v):.2f}" if pd.notna(xp_v) else "xP=—"
                 dxp_txt = f"ΔxP={float(dxp_v):+.2f}" if pd.notna(dxp_v) else "ΔxP=—"
                 sh_txt.append(f"{'MADE' if success else 'MISS'} | {xp_txt} | {dxp_txt}<br>Score {sh_h}-{sh_a}")
-                sh_colors.append("#22c55e" if success else "#ef4444")
+                sh_colors.append("#15803D" if success else "#DC2626")
                 sh_symbols.append("circle" if success else "x")
 
         off_hover = [
@@ -204,13 +204,13 @@ def _build_25fps_animation(
         ball_size = float(np.clip(10 + 3.5 * ball["z_m"].iloc[0], 9, 24)) if not ball.empty else 12
 
         return [
-            go.Scatter(x=b_trail[x_col], y=b_trail[y_col], mode="lines", line=dict(color="rgba(249, 115, 22, 0.45)", width=2), name="Ball trail", hoverinfo="skip"),
-            go.Scatter(x=link_x, y=link_y, mode="lines", line=dict(color="#facc15", width=3.5, dash="dot"), name="Screen link", hoverinfo="skip"),
-            go.Scatter(x=sc_x, y=sc_y, mode="markers+text", marker=dict(size=28, color="rgba(250, 204, 21, 0.22)", line=dict(color="#facc15", width=2.5)), text=sc_text, textposition="top center", textfont=dict(color="#fde047", size=11), name="Detected screen (25 fps)"),
-            go.Scatter(x=off_p[x_col], y=off_p[y_col], mode="markers+text", marker=dict(size=18, color="#38bdf8", line=dict(color="#ffffff", width=1.5)), text=off_p["jersey"], textposition="middle center", textfont=dict(color="#0f172a", size=10, family="Arial Black"), hovertext=off_hover, hoverinfo="text", name="Offense"),
-            go.Scatter(x=def_p[x_col], y=def_p[y_col], mode="markers+text", marker=dict(size=18, color="#f43f5e", line=dict(color="#ffffff", width=1.5)), text=def_p["jersey"], textposition="middle center", textfont=dict(color="#ffffff", size=10, family="Arial Black"), hovertext=def_hover, hoverinfo="text", name="Defense"),
-            go.Scatter(x=ball[x_col], y=ball[y_col], mode="markers", marker=dict(size=ball_size, color="#f97316", line=dict(color="#ffffff", width=1.5)), name="Ball", hovertext=[f"Ball z={ball['z_m'].iloc[0]:.2f} m"] if not ball.empty else [], hoverinfo="text"),
-            go.Scatter(x=sh_x, y=sh_y, mode="markers+text", marker=dict(size=24, symbol=sh_symbols, color=sh_colors, line=dict(color="#ffffff", width=1.5)), text=sh_txt, textposition="bottom center", textfont=dict(size=11), name="Shot (green=made, red=miss)"),
+            go.Scatter(x=b_trail[x_col], y=b_trail[y_col], mode="lines", line=dict(color="rgba(234, 88, 12, 0.45)", width=2), name="Ball trail", hoverinfo="skip"),
+            go.Scatter(x=link_x, y=link_y, mode="lines", line=dict(color="#EA580C", width=3.0, dash="dot"), name="Screen link", hoverinfo="skip"),
+            go.Scatter(x=sc_x, y=sc_y, mode="markers+text", marker=dict(size=28, color="rgba(251, 146, 60, 0.22)", line=dict(color="#EA580C", width=2.2)), text=sc_text, textposition="top center", textfont=dict(color="#C2410C", size=11), name="Detected screen (25 fps)"),
+            go.Scatter(x=off_p[x_col], y=off_p[y_col], mode="markers+text", marker=dict(size=18, color="#1E293B", line=dict(color="#FFFFFF", width=1.5)), text=off_p["jersey"], textposition="middle center", textfont=dict(color="#FFFFFF", size=10, family="Inter"), hovertext=off_hover, hoverinfo="text", name="Offense"),
+            go.Scatter(x=def_p[x_col], y=def_p[y_col], mode="markers+text", marker=dict(size=18, color="#DC2626", line=dict(color="#FFFFFF", width=1.5)), text=def_p["jersey"], textposition="middle center", textfont=dict(color="#FFFFFF", size=10, family="Inter"), hovertext=def_hover, hoverinfo="text", name="Defense"),
+            go.Scatter(x=ball[x_col], y=ball[y_col], mode="markers", marker=dict(size=ball_size, color="#EA580C", line=dict(color="#0F172A", width=1.2)), name="Ball", hovertext=[f"Ball z={ball['z_m'].iloc[0]:.2f} m"] if not ball.empty else [], hoverinfo="text"),
+            go.Scatter(x=sh_x, y=sh_y, mode="markers+text", marker=dict(size=24, symbol=sh_symbols, color=sh_colors, line=dict(color="#FFFFFF", width=1.5)), text=sh_txt, textposition="bottom center", textfont=dict(color="#0F172A", size=11), name="Shot (green=made, red=miss)"),
         ]
 
     init_traces = _frame_traces(int(frames_anim[0]))
@@ -229,12 +229,14 @@ def _build_25fps_animation(
     fig = go.Figure(data=init_traces, frames=plotly_frames)
     x_range = [-14.8, 0.8] if oriented_mode else [-14.8, 14.8]
     fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#0f172a",
-        plot_bgcolor="#1e293b",
+        template="plotly_white",
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#F8FAFC",
+        font=dict(family="Inter, sans-serif", color="#0F172A"),
+        title=dict(font=dict(family="Newsreader, Georgia, serif", size=15, color="#0F172A")),
         shapes=_fiba_court_shapes(oriented_half=oriented_mode),
-        xaxis=dict(range=x_range, showgrid=False, zeroline=False, title="X (FIBA meters)", scaleanchor="y", scaleratio=1),
-        yaxis=dict(range=[-8.2, 8.2], showgrid=False, zeroline=False, title="Y (FIBA meters)"),
+        xaxis=dict(range=x_range, showgrid=False, zeroline=False, title="X (FIBA meters)", scaleanchor="y", scaleratio=1, color="#475569"),
+        yaxis=dict(range=[-8.2, 8.2], showgrid=False, zeroline=False, title="Y (FIBA meters)", color="#475569"),
         height=560,
         margin=dict(l=30, r=20, t=55, b=30),
         legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0),
@@ -243,6 +245,9 @@ def _build_25fps_animation(
             showactive=False,
             x=0.0,
             y=-0.12,
+            bgcolor="#FFFFFF",
+            bordercolor="#E5E7EB",
+            font=dict(color="#0F172A"),
             buttons=[
                 dict(label="▶ Play (25 fps)", method="animate", args=[None, {"frame": {"duration": 40 * step_frames, "redraw": True}, "fromcurrent": True, "transition": {"duration": 0}}]),
                 dict(label="⏸ Pause", method="animate", args=[[None], {"frame": {"duration": 0, "redraw": False}, "mode": "immediate", "transition": {"duration": 0}}]),
@@ -253,7 +258,10 @@ def _build_25fps_animation(
             y=-0.05,
             len=0.85,
             x=0.14,
-            currentvalue=dict(prefix="Time: ", visible=True, font=dict(size=12, color="#e2e8f0")),
+            currentvalue=dict(prefix="Time: ", visible=True, font=dict(size=12, color="#0F172A")),
+            bgcolor="#F1F5F9",
+            activebgcolor="#EA580C",
+            bordercolor="#E5E7EB",
             steps=[
                 dict(
                     method="animate",

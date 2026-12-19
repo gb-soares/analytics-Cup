@@ -9,6 +9,8 @@ import plotly.graph_objects as go
 import streamlit as st
 from scipy import stats
 
+from app.theme import ORANGE, SLATE, apply_editorial_plotly_layout
+
 
 @st.cache_data(show_spinner=False)
 def _prepare_micro_player_metrics(
@@ -226,10 +228,10 @@ def render_correlation_scatter(
     slope, intercept = np.polyfit(x_vals, y_vals, 1)
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Observations (N)", f"{len(plot_df)}")
-    m2.metric("Pearson r", f"{r_val:+.3f}")
-    m3.metric("R²", f"{r_val**2:.3f}")
-    m4.metric("p-value", f"{p_val:.4f}")
+    m1.metric("Players Included" if is_player else "Teams Included", f"{len(plot_df)}")
+    m2.metric("Linear Correlation (r)", f"{r_val:+.3f}")
+    m3.metric("Variance Explained (R²)", f"{r_val**2:.3f}")
+    m4.metric("Statistical Significance (p)", f"{p_val:.4f}")
 
     if show_labels:
         x_n = (x_vals - np.min(x_vals)) / max(float(np.ptp(x_vals)), 1e-9)
@@ -254,11 +256,12 @@ def render_correlation_scatter(
         text="_smart_label" if show_labels else None,
         hover_name=label_col,
         hover_data={vol_col: True, x_col: ":.3f", y_col: ":.3f", **({"_smart_label": False} if show_labels else {})},
-        template="plotly_dark",
+        color_discrete_sequence=[SLATE, ORANGE, "#0D9488", "#0369A1", "#D97706", "#64748B", "#DC2626", "#4F46E5"],
+        template="plotly_white",
         height=500,
     )
     if show_labels:
-        fig.update_traces(textposition="top center", textfont=dict(size=10))
+        fig.update_traces(textposition="top center", textfont=dict(size=10, color=SLATE))
     if show_reg:
         xs_line = np.linspace(float(np.min(x_vals)), float(np.max(x_vals)), 50)
         fig.add_trace(go.Scatter(
@@ -266,8 +269,14 @@ def render_correlation_scatter(
             y=slope * xs_line + intercept,
             mode="lines",
             name=f"OLS (r={r_val:+.3f}, R²={r_val**2:.3f})",
-            line=dict(color="#facc15", width=2, dash="dash"),
+            line=dict(color=ORANGE, width=2.2, dash="dash"),
         ))
 
-    fig.update_layout(xaxis_title=x_label, yaxis_title=y_label, margin=dict(l=30, r=20, t=30, b=35))
+    apply_editorial_plotly_layout(
+        fig,
+        height=500,
+        xaxis_title=x_label,
+        yaxis_title=y_label,
+        margin=dict(l=30, r=20, t=30, b=35),
+    )
     st.plotly_chart(fig, width="stretch")

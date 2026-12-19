@@ -7,6 +7,18 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from app.theme import (
+    BLUE,
+    COURT_LINE,
+    GREEN_INK,
+    INK,
+    ORANGE,
+    RED,
+    SLATE,
+    TEAL,
+    apply_editorial_plotly_layout,
+)
+
 ROLE_LABELS: dict[str, str | None] = {
     "All (post-screen shots)": None,
     "Ball Handler (beneficiary)": "beneficiary",
@@ -149,10 +161,10 @@ def _build_quadrant_figure(
     df_plot["quadrant"] = quads
 
     q_colors = {
-        "1. High Quality + Strong Finishing": "#10b981",
-        "2. High Quality, Cold Finishing": "#f59e0b",
-        "3. Tough Shots, Hot Finishing": "#38bdf8",
-        "4. Low Quality + Cold Finishing": "#ef4444",
+        "1. High Quality + Strong Finishing": TEAL,
+        "2. High Quality, Cold Finishing": ORANGE,
+        "3. Tough Shots, Hot Finishing": BLUE,
+        "4. Low Quality + Cold Finishing": RED,
     }
 
     fig = go.Figure()
@@ -164,10 +176,10 @@ def _build_quadrant_figure(
     y0, y1 = min(y_min - y_pad, -0.08), max(y_max + y_pad, 0.08)
 
     shapes = [
-        dict(type="rect", x0=x_ref, x1=x1, y0=y_ref, y1=y1, fillcolor="rgba(16,185,129,0.07)", line_width=0, layer="below"),
-        dict(type="rect", x0=x_ref, x1=x1, y0=y0, y1=y_ref, fillcolor="rgba(245,158,11,0.07)", line_width=0, layer="below"),
-        dict(type="rect", x0=x0, x1=x_ref, y0=y_ref, y1=y1, fillcolor="rgba(56,189,248,0.07)", line_width=0, layer="below"),
-        dict(type="rect", x0=x0, x1=x_ref, y0=y0, y1=y_ref, fillcolor="rgba(239,68,68,0.07)", line_width=0, layer="below"),
+        dict(type="rect", x0=x_ref, x1=x1, y0=y_ref, y1=y1, fillcolor="rgba(13,148,136,0.055)", line_width=0, layer="below"),
+        dict(type="rect", x0=x_ref, x1=x1, y0=y0, y1=y_ref, fillcolor="rgba(234,88,12,0.055)", line_width=0, layer="below"),
+        dict(type="rect", x0=x0, x1=x_ref, y0=y_ref, y1=y1, fillcolor="rgba(3,105,161,0.05)", line_width=0, layer="below"),
+        dict(type="rect", x0=x0, x1=x_ref, y0=y0, y1=y_ref, fillcolor="rgba(220,38,38,0.05)", line_width=0, layer="below"),
     ]
 
     for q_name, color in q_colors.items():
@@ -182,8 +194,8 @@ def _build_quadrant_figure(
             name=q_name,
             text=sub_q["label"] if len(df_plot) <= 25 else None,
             textposition="top center",
-            textfont=dict(size=9.5, color="#cbd5e1"),
-            marker=dict(size=sizes, color=color, opacity=0.82, line=dict(width=1, color="#0f172a")),
+            textfont=dict(size=9.5, color=SLATE),
+            marker=dict(size=sizes, color=color, opacity=0.84, line=dict(width=1, color="#FFFFFF")),
             customdata=np.stack([sub_q["label"], sub_q["team_name"], sub_q["volume"], sub_q["pps_real"], sub_q["shot_making"]], axis=1),
             hovertemplate=(
                 "<b>%{customdata[0]}</b> (%{customdata[1]})<br>"
@@ -205,8 +217,8 @@ def _build_quadrant_figure(
                 name=f"Focus: {focus_label}",
                 text=foc["label"],
                 textposition="top center",
-                textfont=dict(size=12, color="#fde047", family="Arial Black"),
-                marker=dict(size=19, color="#fde047", symbol="star", line=dict(width=1.8, color="#0f172a")),
+                textfont=dict(size=12, color=ORANGE, family="Inter"),
+                marker=dict(size=19, color=ORANGE, symbol="star", line=dict(width=1.6, color=INK)),
                 customdata=np.stack([foc["label"], foc["team_name"], foc["volume"], foc["pps_real"], foc["shot_making"]], axis=1),
                 hovertemplate=(
                     "<b>★ %{customdata[0]}</b> (%{customdata[1]})<br>"
@@ -217,27 +229,29 @@ def _build_quadrant_figure(
                 ),
             ))
 
-    fig.add_vline(x=x_ref, line_dash="dash", line_color="#94a3b8", line_width=1.3)
-    fig.add_hline(y=y_ref, line_dash="dash", line_color="#94a3b8", line_width=1.3)
+    fig.add_vline(x=x_ref, line_dash="dash", line_color=COURT_LINE, line_width=1.2)
+    fig.add_hline(y=y_ref, line_dash="dash", line_color=COURT_LINE, line_width=1.2)
 
     annotations = [
-        dict(x=x1 - x_pad * 0.08, y=y1 - y_pad * 0.08, text="<b>High Quality + Strong Finishing</b>", showarrow=False, xanchor="right", yanchor="top", font=dict(color="#34d399", size=11)),
-        dict(x=x1 - x_pad * 0.08, y=y0 + y_pad * 0.08, text="<b>High Quality, Cold Finishing</b>", showarrow=False, xanchor="right", yanchor="bottom", font=dict(color="#fbbf24", size=11)),
-        dict(x=x0 + x_pad * 0.08, y=y1 - y_pad * 0.08, text="<b>Tough Shots, Hot Finishing</b>", showarrow=False, xanchor="left", yanchor="top", font=dict(color="#38bdf8", size=11)),
-        dict(x=x0 + x_pad * 0.08, y=y0 + y_pad * 0.08, text="<b>Low Quality + Cold Finishing</b>", showarrow=False, xanchor="left", yanchor="bottom", font=dict(color="#f87171", size=11)),
+        dict(x=x1 - x_pad * 0.08, y=y1 - y_pad * 0.08, text="<b>High Quality + Strong Finishing</b>", showarrow=False, xanchor="right", yanchor="top", font=dict(color=GREEN_INK, size=10.8)),
+        dict(x=x1 - x_pad * 0.08, y=y0 + y_pad * 0.08, text="<b>High Quality, Cold Finishing</b>", showarrow=False, xanchor="right", yanchor="bottom", font=dict(color="#C2410C", size=10.8)),
+        dict(x=x0 + x_pad * 0.08, y=y1 - y_pad * 0.08, text="<b>Tough Shots, Hot Finishing</b>", showarrow=False, xanchor="left", yanchor="top", font=dict(color=BLUE, size=10.8)),
+        dict(x=x0 + x_pad * 0.08, y=y0 + y_pad * 0.08, text="<b>Low Quality + Cold Finishing</b>", showarrow=False, xanchor="left", yanchor="bottom", font=dict(color=RED, size=10.8)),
     ]
 
-    fig.update_layout(
+    apply_editorial_plotly_layout(
+        fig,
         title=title,
-        template="plotly_dark",
         height=560,
-        xaxis=dict(title=x_label, range=[x0, x1]),
-        yaxis=dict(title=y_label, range=[y0, y1]),
+        xaxis_title=x_label,
+        yaxis_title=y_label,
         shapes=shapes,
         annotations=annotations,
         legend=dict(orientation="h", yanchor="bottom", y=-0.18, xanchor="center", x=0.5),
-        margin=dict(l=20, r=20, t=50, b=80),
+        margin=dict(l=20, r=20, t=54, b=80),
     )
+    fig.update_xaxes(range=[x0, x1])
+    fig.update_yaxes(range=[y0, y1])
     return fig
 
 

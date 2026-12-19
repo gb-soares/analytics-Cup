@@ -1,4 +1,4 @@
-"""Unified 3-Tab English Streamlit Suite for Liga ACB 2025–2026 Screen & Shot Quality Study."""
+"""Unified 3-Tab Editorial Streamlit Suite for Liga ACB 2025–2026 Screen & Shot Quality Study."""
 
 from __future__ import annotations
 
@@ -18,13 +18,15 @@ from app.components.duo_synergy_scouting_tab import render_duo_synergy_scouting_
 from app.components.shot_quality_matrix_tab import render_shot_quality_matrix_tab
 from app.components.study_findings_tab import render_study_findings_tab
 from app.components.tactical_simulator_tab import render_tactical_simulator_tab
+from app.theme import inject_editorial_css, render_hero
 from src.config import MODELS_DIR, PROCESSED_DIR
 from src.delayed_advantage import build_delayed_advantage_dataset
 
 st.set_page_config(
-    page_title="Liga ACB 2025–2026 — How Screens Shape Shot Quality",
+    page_title="PySport Analytics — Liga ACB 2025–2026 Shot Quality",
     page_icon="🏀",
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -58,45 +60,21 @@ def load_core_datasets() -> dict:
 
 
 def main() -> None:
-    st.title("🏀 Liga ACB 2025–2026: How Screens Shape Shot Quality")
-    st.markdown(
-        "**PySport Analytics Cup 2.0 (Shot Quality)** — SkillCorner data: "
-        "**18 teams** (31–34 games/team in season aggregates) + **10 full games at 25 fps** calibrated to a **FIBA court (28 m × 15 m)**."
-    )
+    inject_editorial_css()
 
     data = load_core_datasets()
     xp_m = data["xp_metrics"]
     c_rep = data["causal_report"]
 
-    with st.sidebar:
-        st.header("Model & Study Snapshot")
-        if xp_m:
-            base_m = xp_m.get("baseline_dist_3pt", {})
-            st.markdown("**Pure Spatial `xP` (17 features)**")
-            st.write(f"- OOF AUC: `{xp_m.get('oof_roc_auc', '—')}` *(vs. baseline `{base_m.get('roc_auc', '—')}`)*")
-            st.write(f"- OOF Brier: `{xp_m.get('oof_brier', '—')}` *(vs. baseline `{base_m.get('brier', '—')}`)*")
-            st.write(f"- `r` vs. SkillCorner SQ: `{xp_m.get('corr_with_skillcorner_shotQuality', '—')}`")
-            st.caption("No shooter IDs · No mediators · No isotonic distortion")
-        if c_rep:
-            st.markdown("---")
-            st.markdown("**Half-Court Comparative Lift**")
-            st.write(f"- Screened: `{c_rep.get('n_screened_shots', '—')}` | Controls: `{c_rep.get('n_control_shots', '—')}`")
-            ci = c_rep.get("overall_delta_xp_ci95", [0.0, 0.0])
-            st.write(f"- DR-ATT (`xP`): `{c_rep.get('overall_mean_delta_xp', 0):+.4f}` pts/shot")
-            st.write(f"- Cluster 95% CI: `[{ci[0]:+.4f}, {ci[1]:+.4f}]`")
-            pps_t = c_rep.get("overall_actual_pps_screen_fga", 0.0)
-            pps_c = c_rep.get("overall_actual_pps_ctrl_fga", 0.0)
-            st.write(f"- Actual FIBA PPS: `{pps_t:.3f}` vs. `{pps_c:.3f}`")
-            gt_xp = c_rep.get("half_court_official_gt", {}).get("xp", {})
-            if gt_xp:
-                st.write(f"- Official SC GT DR-ATT: `{gt_xp.get('dr_att', 0):+.4f}`")
-        st.markdown("---")
-        st.caption("Open-source library: `screen_xp` · MIT License")
+    render_hero(
+        kicker="Analytics Cup 2.0 · Shot Quality Study",
+        title="Liga ACB 2025–2026: How Screens Shape Shot Quality",
+    )
 
     tab1, tab2, tab3 = st.tabs([
-        "📊 1. Study Findings: Screens & Delayed Advantage",
-        "🎯 2. What-If Simulator & 25 fps Film Room",
-        "🧭 3. Scouting: Shot Quality, Shot Making & Synergies",
+        "Overview & Study Findings",
+        "What-If Simulator & 25 fps Film Room",
+        "Scouting & Synergies",
     ])
 
     with tab1:
@@ -105,6 +83,7 @@ def main() -> None:
             xp_metrics=xp_m,
             causal_report=c_rep,
             detector_eval=data["detector_eval"],
+            df_screens=data["screens"],
         )
 
     with tab2:
@@ -121,7 +100,7 @@ def main() -> None:
             "Scouting view",
             [
                 "Shot Quality vs. Shot Making Matrix (PPS scale)",
-                "Duo Synergy & Defensive Coverage Scouting (EB-shrunk)",
+                "Duo Synergy & Defensive Coverage Scouting",
                 "2D Descriptive Correlation Explorer",
             ],
             horizontal=True,

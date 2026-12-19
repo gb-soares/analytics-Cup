@@ -1,4 +1,4 @@
-"""Contextual FIBA Half-Court Shot & Screen Explorer (mplbasketball + Plotly)."""
+"""Contextual FIBA Half-Court Shot & Screen Explorer (light editorial mplbasketball + Plotly)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,21 @@ import streamlit as st
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
 from mplbasketball import Court
+
+from app.theme import (
+    AMBER,
+    BG_CARD,
+    BORDER,
+    INK,
+    INK_MUTED,
+    INK_SECONDARY,
+    ORANGE,
+    RED,
+    SLATE,
+    TEAL,
+    apply_editorial_plotly_layout,
+    draw_editorial_fiba_court,
+)
 
 
 def _build_lookup_maps(rosters: pd.DataFrame, matches: pd.DataFrame) -> tuple[dict[int, str], dict[int, str]]:
@@ -27,23 +42,17 @@ def _plot_fiba_half_court_shots(
     color_mode: str,
     show_screen_links: bool,
 ) -> plt.Figure:
-    """Render filtered shots and vectorized screen-origin vectors on a FIBA half-court (meters)."""
+    """Render filtered shots and vectorized screen-origin vectors on a light FIBA half-court."""
     court = Court(court_type="fiba", origin="center", units="m")
     fig, ax = plt.subplots(figsize=(9.2, 6.8), dpi=135)
-    fig.patch.set_facecolor("#0f172a")
-    court.draw(
-        ax=ax,
-        orientation="hl",
-        court_color="#1e293b",
-        paint_color="#283548",
-        line_color="#cbd5e1",
-        line_width=0.06,
-    )
+    fig.patch.set_facecolor(BG_CARD)
+    ax.set_facecolor(BG_CARD)
+    draw_editorial_fiba_court(ax, court)
     ax.set_xlim(-14.6, 0.8)
     ax.set_ylim(-8.1, 8.1)
 
     if df_filt.empty:
-        ax.text(-7.0, 0.0, "No shots match the current filters", color="#f8fafc", ha="center", va="center", fontsize=12)
+        ax.text(-7.0, 0.0, "No shots match the current filters", color=INK_MUTED, ha="center", va="center", fontsize=12)
         return fig
 
     if show_screen_links:
@@ -54,37 +63,37 @@ def _plot_fiba_half_court_shots(
             lx = screened["loc_x_m"].to_numpy(dtype=float)
             ly = screened["loc_y_m"].to_numpy(dtype=float)
             segs = np.stack([np.column_stack([sx, sy]), np.column_stack([lx, ly])], axis=1)
-            ax.add_collection(LineCollection(segs, colors="#38bdf8", alpha=0.32, linewidths=0.9, linestyles="--", zorder=2))
-            ax.scatter(sx, sy, marker="^", s=26, color="#38bdf8", alpha=0.55, edgecolors="none", zorder=3)
+            ax.add_collection(LineCollection(segs, colors=ORANGE, alpha=0.28, linewidths=0.85, linestyles="--", zorder=2))
+            ax.scatter(sx, sy, marker="^", s=24, color=ORANGE, alpha=0.55, edgecolors="none", zorder=3)
 
     made = df_filt["outcome"].fillna(False).astype(bool).to_numpy()
     if color_mode in ("ΔxP (vs matched ctrl)", "Gain ΔxP"):
         vals = df_filt["delta_xp"].fillna(0.0).to_numpy()
         vmax = max(0.25, float(np.nanquantile(np.abs(vals), 0.95))) if len(vals) else 0.25
-        sc_made = ax.scatter(df_filt.loc[made, "loc_x_m"], df_filt.loc[made, "loc_y_m"], c=vals[made], cmap="RdYlGn", vmin=-vmax, vmax=vmax, marker="o", s=60, edgecolors="#ffffff", linewidths=0.7, alpha=0.9, zorder=5)
-        ax.scatter(df_filt.loc[~made, "loc_x_m"], df_filt.loc[~made, "loc_y_m"], c=vals[~made], cmap="RdYlGn", vmin=-vmax, vmax=vmax, marker="X", s=50, edgecolors="#0f172a", linewidths=0.5, alpha=0.75, zorder=4)
+        sc_made = ax.scatter(df_filt.loc[made, "loc_x_m"], df_filt.loc[made, "loc_y_m"], c=vals[made], cmap="RdYlGn", vmin=-vmax, vmax=vmax, marker="o", s=58, edgecolors=INK, linewidths=0.55, alpha=0.92, zorder=5)
+        ax.scatter(df_filt.loc[~made, "loc_x_m"], df_filt.loc[~made, "loc_y_m"], c=vals[~made], cmap="RdYlGn", vmin=-vmax, vmax=vmax, marker="X", s=48, edgecolors=INK, linewidths=0.45, alpha=0.78, zorder=4)
         cbar = fig.colorbar(sc_made, ax=ax, fraction=0.036, pad=0.02)
-        cbar.set_label("ΔxP (vs matched unscreened controls)", color="#e2e8f0", fontsize=9)
-        cbar.ax.yaxis.set_tick_params(color="#e2e8f0", labelcolor="#e2e8f0")
+        cbar.set_label("ΔxP (vs matched unscreened controls)", color=INK_SECONDARY, fontsize=9)
+        cbar.ax.yaxis.set_tick_params(color=INK_SECONDARY, labelcolor=INK_SECONDARY)
     elif color_mode == "Expected Points (xP)":
         vals = df_filt["xp"].to_numpy()
-        sc_made = ax.scatter(df_filt.loc[made, "loc_x_m"], df_filt.loc[made, "loc_y_m"], c=vals[made], cmap="viridis", vmin=0.5, vmax=1.6, marker="o", s=60, edgecolors="#ffffff", linewidths=0.7, alpha=0.9, zorder=5)
-        ax.scatter(df_filt.loc[~made, "loc_x_m"], df_filt.loc[~made, "loc_y_m"], c=vals[~made], cmap="viridis", vmin=0.5, vmax=1.6, marker="X", s=50, edgecolors="#0f172a", linewidths=0.5, alpha=0.75, zorder=4)
+        sc_made = ax.scatter(df_filt.loc[made, "loc_x_m"], df_filt.loc[made, "loc_y_m"], c=vals[made], cmap="Oranges", vmin=0.5, vmax=1.6, marker="o", s=58, edgecolors=INK, linewidths=0.55, alpha=0.92, zorder=5)
+        ax.scatter(df_filt.loc[~made, "loc_x_m"], df_filt.loc[~made, "loc_y_m"], c=vals[~made], cmap="Oranges", vmin=0.5, vmax=1.6, marker="X", s=48, edgecolors=INK, linewidths=0.45, alpha=0.78, zorder=4)
         cbar = fig.colorbar(sc_made, ax=ax, fraction=0.036, pad=0.02)
-        cbar.set_label("Spatial xP (expected points)", color="#e2e8f0", fontsize=9)
-        cbar.ax.yaxis.set_tick_params(color="#e2e8f0", labelcolor="#e2e8f0")
+        cbar.set_label("Spatial xP (expected points)", color=INK_SECONDARY, fontsize=9)
+        cbar.ax.yaxis.set_tick_params(color=INK_SECONDARY, labelcolor=INK_SECONDARY)
     else:
-        ax.scatter(df_filt.loc[made, "loc_x_m"], df_filt.loc[made, "loc_y_m"], c="#22c55e", marker="o", s=58, edgecolors="#ffffff", linewidths=0.6, alpha=0.88, zorder=5)
-        ax.scatter(df_filt.loc[~made, "loc_x_m"], df_filt.loc[~made, "loc_y_m"], c="#ef4444", marker="X", s=50, edgecolors="#0f172a", linewidths=0.5, alpha=0.75, zorder=4)
+        ax.scatter(df_filt.loc[made, "loc_x_m"], df_filt.loc[made, "loc_y_m"], c=TEAL, marker="o", s=56, edgecolors="#FFFFFF", linewidths=0.6, alpha=0.88, zorder=5)
+        ax.scatter(df_filt.loc[~made, "loc_x_m"], df_filt.loc[~made, "loc_y_m"], c=RED, marker="X", s=46, edgecolors="#FFFFFF", linewidths=0.4, alpha=0.75, zorder=4)
 
     legend_handles = [
-        Line2D([0], [0], marker="o", color="none", markerfacecolor="#94a3b8", markeredgecolor="#ffffff", markersize=8, label="Made"),
-        Line2D([0], [0], marker="X", color="none", markerfacecolor="#94a3b8", markeredgecolor="#0f172a", markersize=8, label="Miss"),
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=SLATE, markeredgecolor="#FFFFFF", markersize=8, label="Made"),
+        Line2D([0], [0], marker="X", color="none", markerfacecolor=SLATE, markeredgecolor=INK, markersize=8, label="Miss"),
     ]
     if show_screen_links:
-        legend_handles.append(Line2D([0], [0], marker="^", color="#38bdf8", linestyle="--", markersize=7, label="Screen origin (25 fps)"))
-    ax.legend(handles=legend_handles, loc="upper right", frameon=True, facecolor="#0f172a", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8.5)
-    ax.set_title(f"FIBA Half-Court (28 m × 15 m | 3pt 6.75 m / 6.60 m) — {len(df_filt)} shots", color="#f8fafc", fontsize=11, pad=10)
+        legend_handles.append(Line2D([0], [0], marker="^", color=ORANGE, linestyle="--", markersize=7, label="Screen origin (25 fps)"))
+    ax.legend(handles=legend_handles, loc="upper right", frameon=True, facecolor=BG_CARD, edgecolor=BORDER, labelcolor=INK_SECONDARY, fontsize=8.5)
+    ax.set_title(f"FIBA Half-Court (28 m × 15 m · 3pt 6.75 m / 6.60 m) — {len(df_filt)} shots", color=INK, fontsize=11, pad=10, family="serif")
     fig.tight_layout()
     return fig
 
@@ -175,20 +184,24 @@ def render_shot_screen_explorer(
             for cov, grp in scr_sub.groupby("screen_coverage"):
                 g_fga = grp[fga_col.loc[grp.index]]
                 n_g = len(grp)
-                se = float(grp["delta_xp"].std(ddof=1) / np.sqrt(n_g)) if n_g > 1 else 0.0
                 cov_rows.append({
-                    "Coverage": f"{cov} (N={n_g})" + ("" if n_g >= 30 else " ⚠️"),
+                    "Coverage": f"{cov} (N={n_g})" + ("" if n_g >= 30 else " *"),
                     "N": n_g,
                     "xP": float(grp["xp"].mean()),
                     "PPS": float(g_fga["points_scored"].mean()) if len(g_fga) else 0.0,
-                    "ΔxP": float(grp["delta_xp"].mean()),
-                    "err": 1.96 * se,
                 })
             cov_df = pd.DataFrame(cov_rows).sort_values("N", ascending=False)
             bar_fig = go.Figure()
-            bar_fig.add_trace(go.Bar(name="Spatial xP", x=cov_df["Coverage"], y=cov_df["xP"], marker_color="#38bdf8"))
-            bar_fig.add_trace(go.Bar(name="Actual PPS (FIBA FGA)", x=cov_df["Coverage"], y=cov_df["PPS"], marker_color="#10b981"))
-            bar_fig.update_layout(barmode="group", height=290, margin=dict(l=20, r=15, t=25, b=40), yaxis_title="Points / shot", template="plotly_dark", legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
+            bar_fig.add_trace(go.Bar(name="Spatial xP", x=cov_df["Coverage"], y=cov_df["xP"], marker_color=ORANGE))
+            bar_fig.add_trace(go.Bar(name="Actual PPS (FIBA FGA)", x=cov_df["Coverage"], y=cov_df["PPS"], marker_color=TEAL))
+            apply_editorial_plotly_layout(
+                bar_fig,
+                height=290,
+                yaxis_title="Points / shot",
+                barmode="group",
+                margin=dict(l=20, r=15, t=25, b=45),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+            )
             st.plotly_chart(bar_fig, width="stretch")
 
             st.markdown("**Shot-Type Mix by Coverage (%)**")
@@ -200,10 +213,18 @@ def render_shot_screen_explorer(
             ct = pd.crosstab(scr_sub["screen_coverage"], scr_sub["shot_bucket"])
             ct_pct = ct.div(ct.sum(axis=1), axis=0) * 100.0
             stk = go.Figure()
-            for b_name, col in [("Paint / Rim", "#22c55e"), ("Mid-Range", "#f59e0b"), ("Corner 3", "#fbbf24"), ("Above-the-Break 3", "#38bdf8")]:
+            for b_name, col in [("Paint / Rim", TEAL), ("Mid-Range", SLATE), ("Corner 3", ORANGE), ("Above-the-Break 3", AMBER)]:
                 if b_name in ct_pct.columns:
                     stk.add_trace(go.Bar(name=b_name, x=ct_pct.index.tolist(), y=ct_pct[b_name], marker_color=col))
-            stk.update_layout(barmode="stack", height=250, margin=dict(l=20, r=15, t=20, b=35), yaxis_title="Share (%)", yaxis_range=[0, 100], template="plotly_dark", legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
+            apply_editorial_plotly_layout(
+                stk,
+                height=250,
+                yaxis_title="Share (%)",
+                barmode="stack",
+                margin=dict(l=20, r=15, t=20, b=35),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+            )
+            stk.update_yaxes(range=[0, 100])
             st.plotly_chart(stk, width="stretch")
         else:
             st.info("No half-court screened shots match these filters.")
