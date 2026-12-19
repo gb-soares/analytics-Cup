@@ -8,6 +8,7 @@ import time
 from src.causal_delta_xp import run_causal_matching_and_decomposition
 from src.data_pipeline import main as run_data_pipeline
 from src.delayed_advantage import build_delayed_advantage_dataset
+from src.generate_readme_figure import generate_readme_figure
 from src.screen_detector import evaluate_saved_detections, run_all_games as run_screen_detector
 from src.tactical_decision import validate_simulator_on_real_possessions
 from src.xp_model import train_xp_model
@@ -28,7 +29,7 @@ def run_all(overwrite_tracking: bool = False, skip_data_pipeline: bool = False) 
         ("3/6 Pure spatial xP ensemble (mediator-free, baseline-benchmarked)", train_xp_model),
         ("4/6 Half-court comparative inference (DR-ATT, OLS-FE, k-NN, GT robustness)", run_causal_matching_and_decomposition),
         ("5/6 Delayed advantage pass-chain dataset (unified 6.0 s window)", lambda: build_delayed_advantage_dataset(save=True)),
-        ("6/6 What-If simulator real-possession backtest validation", lambda: validate_simulator_on_real_possessions(save=True)),
+        ("6/6 What-If simulator validation & README figure", lambda: (validate_simulator_on_real_possessions(save=True), generate_readme_figure())),
     ])
 
     for label, fn in steps:

@@ -30,6 +30,21 @@ st.set_page_config(
 )
 
 
+REQUIRED_PROCESSED_FILES: tuple[Path, ...] = (
+    PROCESSED_DIR / "micro" / "shots_causal_delta_xp.parquet",
+    PROCESSED_DIR / "micro" / "detected_screens_25fps.parquet",
+    PROCESSED_DIR / "micro" / "rosters.parquet",
+    PROCESSED_DIR / "micro" / "matches.parquet",
+    PROCESSED_DIR / "season_players_combined.parquet",
+    PROCESSED_DIR / "season_teams.parquet",
+)
+
+
+def missing_processed_files() -> list[Path]:
+    """Return required processed parquet files that have not yet been generated."""
+    return [p for p in REQUIRED_PROCESSED_FILES if not p.exists()]
+
+
 @st.cache_resource(show_spinner=False)
 def load_core_datasets() -> dict:
     micro = PROCESSED_DIR / "micro"
@@ -62,14 +77,30 @@ def load_core_datasets() -> dict:
 def main() -> None:
     inject_editorial_css()
 
-    data = load_core_datasets()
-    xp_m = data["xp_metrics"]
-    c_rep = data["causal_report"]
-
     render_hero(
         kicker="Analytics Cup 2.0 · Shot Quality Study",
         title="Liga ACB 2025–2026: How Screens Shape Shot Quality",
     )
+
+    missing = missing_processed_files()
+    if missing:
+        st.warning(
+            "Processed datasets are not built yet (SkillCorner data is excluded from the public repository per competition rules)."
+        )
+        st.markdown(
+            "To populate the app locally:\n"
+            "1. Place the official `opendata-basketball/` folder at the repository root.\n"
+            "2. Run the full pipeline:\n"
+            "```bash\n"
+            "uv run python -m src.run_all\n"
+            "```\n"
+            "3. Refresh this page."
+        )
+        st.stop()
+
+    data = load_core_datasets()
+    xp_m = data["xp_metrics"]
+    c_rep = data["causal_report"]
 
     tab1, tab2, tab3 = st.tabs([
         "Overview & Study Findings",

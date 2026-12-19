@@ -15,3 +15,6 @@ Thumbs.db
 
 # IDE
 .idea/
+
+# Local video exports
+presentation_video.mp4

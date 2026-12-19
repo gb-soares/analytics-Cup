@@ -1,7 +1,7 @@
 # Liga ACB 2025–2026 — How Screens Shape Shot Quality
 
 **PySport Analytics Cup 2.0 (Basketball: Shot Quality)**  
-**3-Minute Presentation Video:** `https://youtu.be/<VIDEO_ID>` *(insert final YouTube URL before submission)*
+**3-Minute Presentation Video:** [https://youtu.be/1kYGWMRgvKQ](https://youtu.be/1kYGWMRgvKQ)
 
 An open-source Python package (`screen_xp`) and 3-tab Streamlit suite quantifying how on-ball and off-ball screens shape shot quality in **Liga Endesa ACB 2025–2026** using **SkillCorner** data: **18 teams** (`31–34` games/team in the provided season CSVs, ~293 team-game pairs vs. 327 full-season + playoff games referenced in the brief) plus **10 games of 25 fps optical tracking and Dynamic Events**, calibrated to a **FIBA court (28 m × 15 m)**.
 
@@ -69,7 +69,7 @@ The **3-tab Streamlit app** (`app/streamlit_app.py`) translates these findings f
 ```bash
 uv sync --frozen                                  # Clean environment + screen_xp install
 uv run pytest -v                                  # Unit tests pass with NO data; E2E auto-skips
-uv run python -m src.run_all                      # Full pipeline (Stages 1–6) from opendata-basketball/
+uv run python -m src.run_all                      # Full pipeline + README figure from opendata-basketball/
 uv run streamlit run app/streamlit_app.py         # Launch 3-tab Streamlit suite
 ```
 
@@ -77,4 +77,4 @@ uv run streamlit run app/streamlit_app.py         # Launch 3-tab Streamlit suite
 
 ## License & Open-Source Disclosure
 
-Released under the **MIT License** ([LICENSE.md](LICENSE.md)). Built with open-source Python packages: `lightgbm`, `scikit-learn`, `streamlit`, `plotly`, `matplotlib`, `mplbasketball`, `pandas`, `numpy`, and `pyarrow`.
+Released under the **MIT License** ([LICENSE.md](LICENSE.md)). Built with open-source Python packages: `lightgbm`, `scikit-learn`, `scipy`, `joblib`, `streamlit`, `plotly`, `matplotlib`, `mplbasketball`, `pandas`, `numpy`, and `pyarrow`.
